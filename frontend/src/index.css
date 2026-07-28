@@ -1,0 +1,256 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500;1,9..144,600&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  /* Paleta — claro, corporativo/sério (navy + cinza-azulado), com um teal de apoio para dados */
+  --color-bg: #F0F2F5;
+  --color-surface: #FFFFFF;
+  --color-surface-hover: #E7EAEE;
+  --color-accent: #1E3A5F;
+  --color-accent-hover: #16293F;
+  --color-on-accent: #FFFFFF;
+  --color-accent-glow: rgba(30, 58, 95, 0.07);
+  --color-accent-border: rgba(30, 58, 95, 0.22);
+  --color-teal: #3E7C82;
+  --color-teal-bg: rgba(62, 124, 130, 0.1);
+
+  /* Cores derivadas */
+  --color-text-primary: #1A2333;
+  --color-text-secondary: #5B6472;
+  --color-text-muted: #8B93A1;
+  --color-border: #DCE0E6;
+  --color-border-hover: #C5CAD3;
+  --color-danger: #B3402F;
+  --color-danger-bg: #FBEEEC;
+  --color-danger-border: #E8C4BC;
+  --color-success: #2F6B44;
+  --color-success-bg: #E7F2EB;
+  --color-success-border: #C7DFCE;
+
+  /* Escala de espaçamento fixa (4/8/12/16/24/32/48px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Raio de borda consistente em todos os elementos */
+  --radius-main: 8px;
+
+  /* Sombra única, neutra e discreta — sem glow colorido em lugar nenhum */
+  --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.07);
+  --shadow-raised: 0 4px 16px rgba(16, 24, 40, 0.09);
+
+  /* Tipografia — serif com caráter só na marca/eyebrows, o resto é utilitário */
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  font-family: var(--font-sans);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg);
+  color-scheme: light;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* Padrão de fundo tipo "papel de engenharia" — grade fina, muito sutil, remete a
+   traçado/roteamento sem parecer decoração genérica de IA */
+body {
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(var(--color-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+  background-attachment: fixed;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+  overflow-x: hidden;
+  opacity: 1;
+}
+
+::-webkit-scrollbar {
+  width: var(--space-2);
+  height: var(--space-2);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: var(--radius-main);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-hover);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Trilho do pulso — usado no loader e como elemento de assinatura da marca */
+@keyframes pulse-trace {
+  0% {
+    stroke-dashoffset: 240;
+  }
+
+  100% {
+    stroke-dashoffset: -240;
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.btn-responsive-submit {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.header-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.main-container {
+  flex: 1;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+  display: flex;
+  flex-direction: column;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.filter-item-search {
+  min-width: 180px;
+  flex: 1 1 180px;
+}
+
+.filter-item-select {
+  min-width: 130px;
+  flex: 1 1 120px;
+}
+
+.filter-item-date {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 180px;
+  flex: 1 1 170px;
+}
+
+.device-breakdown-container {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .btn-responsive-submit {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .main-container {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .header-container {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .filter-item-search,
+  .filter-item-select,
+  .filter-item-date {
+    width: 100%;
+    min-width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .device-breakdown-container {
+    flex-direction: column;
+    align-items: center;
+  }
+}
