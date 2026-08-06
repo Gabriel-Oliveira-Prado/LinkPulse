@@ -2,7 +2,9 @@ using FluentValidation;
 using LinkPulse.Server.Data;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Endpoints;
+using LinkPulse.Server.Middleware;
 using LinkPulse.Server.Models;
+using LinkPulse.Server.OpenApi;
 using LinkPulse.Server.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
@@ -16,20 +18,31 @@ builder.AddRedisClient("cache", settings =>
     settings.DisableHealthChecks = true;
 });
 
-// Configuração do banco de dados (Connection string via user-secrets em dev e env vars em prod)
-// Em produção, definir a variável de ambiente: ConnectionStrings__DefaultConnection
-builder.Services.AddDbContext<LinkPulseDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=linkpulse.db"));
+// Configuração do banco de dados (Sqlite para dev/prod, InMemory para ambiente de testes)
+if (builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddDbContext<LinkPulseDbContext>(options =>
+        options.UseInMemoryDatabase("LinkPulse_Test_Db"));
+}
+else
+{
+    builder.Services.AddDbContext<LinkPulseDbContext>(options =>
+        options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=linkpulse.db"));
+}
 
 // Registro assíncrono de cliques via Channel<T> e BackgroundService
 builder.Services.AddSingleton<ClickQueue>();
 builder.Services.AddHostedService<ClickProcessorBackgroundService>();
 
+// Autenticação via API Key e documentação OpenAPI / Swagger
+builder.Services.AddApiKeyAuthentication(builder.Configuration);
+builder.Services.AddOpenApiDocumentation(builder.Configuration);
+
 // Validação de DTOs de entrada via FluentValidation
 builder.Services.AddValidatorsFromAssemblyContaining<CreateLinkRequestValidator>();
 builder.Services.AddProblemDetails();
 
-// CORS restrito à origem do frontend (lido das configurações/variáveis de ambiente)
+// CORS restrito à origem do frontend
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendCorsPolicy", policy =>
@@ -50,7 +63,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Rate limiting nativo para criação de links (10 requisições/minuto por IP) e gerenciamento de links (30 requisições/minuto por IP)
+// Rate limiting nativo (com limite generoso de 1000 req/min em Development para facilitar testes)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -59,7 +72,7 @@ builder.Services.AddRateLimiter(options =>
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = builder.Environment.IsDevelopment() ? 1000 : 10,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
@@ -69,7 +82,7 @@ builder.Services.AddRateLimiter(options =>
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 30,
+                PermitLimit = builder.Environment.IsDevelopment() ? 1000 : 30,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
@@ -77,9 +90,7 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-// CORS precisa ser o primeiro middleware a responder preflights e requisições
 app.UseCors("FrontendCorsPolicy");
-
 app.UseExceptionHandler();
 
 if (!app.Environment.IsDevelopment())
@@ -87,22 +98,23 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-// Headers de segurança HTTP via NetEscapades (X-Content-Type-Options, X-Frame-Options, Referrer-Policy)
 app.UseSecurityHeaders(policies => policies
     .AddContentTypeOptionsNoSniff()
     .AddFrameOptionsDeny()
     .AddReferrerPolicyStrictOriginWhenCrossOrigin());
 
-using (var scope = app.Services.CreateScope())
+app.UseOpenApiDocumentation();
+app.UseApiKeyAuthentication();
+
+if (!app.Environment.IsEnvironment("Testing"))
 {
+    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
     db.Database.Migrate();
+
+    app.UseRateLimiter();
 }
 
-app.UseRateLimiter();
-
-// Qualquer rota não mapeada cai aqui: /api/* recebe JSON, o resto recebe a
-// página HTML estilizada (ex.: alguém digitou a URL errado no navegador)
 app.UseStatusCodePages(async statusCodeContext =>
 {
     var httpContext = statusCodeContext.HttpContext;
@@ -128,6 +140,7 @@ app.UseStatusCodePages(async statusCodeContext =>
 
 app.MapDefaultEndpoints();
 app.MapLinkEndpoints();
+app.MapLinkEndpointsV1();
 
 app.UseFileServer();
 

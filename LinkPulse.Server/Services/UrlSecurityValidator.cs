@@ -47,6 +47,9 @@ public static partial class UrlSecurityValidator
         if (host == "localhost" || host.EndsWith(".localhost") || host == "loopback")
             return (false, "URLs apontando para localhost não são permitidas.");
 
+        if (!host.Contains('.') && !IPAddress.TryParse(host, out _))
+            return (false, "A URL deve conter um domínio válido com TLD.");
+
         if (IPAddress.TryParse(host, out var ipAddress))
         {
             if (IsPrivateOrLoopbackIP(ipAddress))

@@ -19,12 +19,12 @@ public static class LinkEndpoints
         var group = routes.MapGroup("");
 
         // Redirecionamento 302 com Cache-aside no Redis e registro assíncrono de cliques
-        group.MapGet("/r/{slug}", async (
+        group.MapGet("/r/{slug}", async Task<IResult> (
             string slug,
             LinkPulseDbContext db,
             ClickQueue clickQueue,
             HttpContext httpContext,
-            IConnectionMultiplexer? redis = null) =>
+            [FromServices] IConnectionMultiplexer? redis) =>
         {
             CachedLink? cached = null;
             string cacheKey = $"slug:{slug}";
@@ -140,11 +140,11 @@ public static class LinkEndpoints
         .WithName("RedirectLink");
 
         // Criação de link curto com validação e proteção SSRF
-        group.MapPost("/api/links", async (
+        group.MapPost("/api/links", async Task<IResult> (
             CreateLinkRequest request,
             IValidator<CreateLinkRequest> validator,
             LinkPulseDbContext db,
-            IConnectionMultiplexer? redis = null) =>
+            [FromServices] IConnectionMultiplexer? redis) =>
         {
             var validationResult = await validator.ValidateAsync(request);
             if (!validationResult.IsValid)
@@ -207,7 +207,7 @@ public static class LinkEndpoints
         .WithName("CreateLink");
 
         // Listagem paginada de links
-        group.MapGet("/api/links", async (
+        group.MapGet("/api/links", async Task<IResult> (
             LinkPulseDbContext db,
             int page = 1,
             int pageSize = 10) =>
@@ -240,7 +240,7 @@ public static class LinkEndpoints
         .WithName("GetLinks");
 
         // Analíticas detalhadas do link (últimos 30 dias, referrers e dispositivos)
-        group.MapGet("/api/links/{slug}/stats", async (
+        group.MapGet("/api/links/{slug}/stats", async Task<IResult> (
             string slug,
             LinkPulseDbContext db) =>
         {
@@ -298,10 +298,10 @@ public static class LinkEndpoints
         .WithName("GetLinkStats");
 
         // Alternar status ativo/inativo (desativar/reativar link sem apagar)
-        group.MapPatch("/api/links/{slug}/toggle", async (
+        group.MapPatch("/api/links/{slug}/toggle", async Task<IResult> (
             string slug,
             LinkPulseDbContext db,
-            IConnectionMultiplexer? redis = null) =>
+            [FromServices] IConnectionMultiplexer? redis) =>
         {
             var link = await db.Links.Include(l => l.Clicks).FirstOrDefaultAsync(l => l.Slug == slug);
             if (link == null)
@@ -341,11 +341,11 @@ public static class LinkEndpoints
         .WithName("ToggleLinkActive");
 
         // Atualizar / Estender data de expiração ou reativar link expirado
-        group.MapPatch("/api/links/{slug}/expiration", async (
+        group.MapPatch("/api/links/{slug}/expiration", async Task<IResult> (
             string slug,
             UpdateExpirationRequest request,
             LinkPulseDbContext db,
-            IConnectionMultiplexer? redis = null) =>
+            [FromServices] IConnectionMultiplexer? redis) =>
         {
             var link = await db.Links.Include(l => l.Clicks).FirstOrDefaultAsync(l => l.Slug == slug);
             if (link == null)
@@ -359,7 +359,7 @@ public static class LinkEndpoints
             }
 
             link.ExpiresAt = request.ExpiresAt;
-            link.IsActive = true; // Garante reativação do link ao definir nova validade
+            link.IsActive = true;
             await db.SaveChangesAsync();
 
             if (redis != null)
@@ -390,11 +390,11 @@ public static class LinkEndpoints
         .RequireRateLimiting("ApiManagementPolicy")
         .WithName("UpdateLinkExpiration");
 
-        // Exclusão individual ultra-rápida de link e invalidação do cache no Redis
-        group.MapDelete("/api/links/{slug}", async (
+        // Exclusão individual de link e invalidação do cache no Redis
+        group.MapDelete("/api/links/{slug}", async Task<IResult> (
             string slug,
             LinkPulseDbContext db,
-            IConnectionMultiplexer? redis = null) =>
+            [FromServices] IConnectionMultiplexer? redis) =>
         {
             var link = await db.Links.FirstOrDefaultAsync(l => l.Slug == slug);
             if (link == null)
@@ -424,10 +424,10 @@ public static class LinkEndpoints
         .WithName("DeleteLink");
 
         // Exclusão de todo o histórico de links (requer confirmação explícita ?confirm=true)
-        group.MapDelete("/api/links/clear-all", async (
+        group.MapDelete("/api/links/clear-all", async Task<IResult> (
             [FromQuery] bool? confirm,
             LinkPulseDbContext db,
-            IConnectionMultiplexer? redis = null) =>
+            [FromServices] IConnectionMultiplexer? redis) =>
         {
             if (confirm != true)
             {
@@ -449,7 +449,6 @@ public static class LinkEndpoints
                 {
                     try
                     {
-                        var redisDb = redis.GetDatabase();
                         var endpoints = redis.GetEndPoints();
                         foreach (var ep in endpoints)
                         {
