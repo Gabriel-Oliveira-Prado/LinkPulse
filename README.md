@@ -1,6 +1,6 @@
 <div align="center">
 
-# ⚡ LinkPulse
+#  LinkPulse
 
 **Encurtador de links profissional com analytics em tempo real**
 
