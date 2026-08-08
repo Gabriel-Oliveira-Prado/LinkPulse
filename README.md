@@ -2,86 +2,81 @@
 
 # ⚡ LinkPulse
 
-**Encurtador de links profissional com analytics em tempo real**
+**Encurtador de links com analytics em tempo real**
 
 [![.NET 10](https://img.shields.io/badge/.NET_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![React 19](https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
 [![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
-[![Aspire](https://img.shields.io/badge/.NET_Aspire-7B2FBE?style=for-the-badge&logo=dotnet&logoColor=white)](https://learn.microsoft.com/aspire)
-[![xUnit](https://img.shields.io/badge/Tests-xUnit-F5A623?style=for-the-badge)](LinkPulse.Tests/)
-[![MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
+[![.NET Aspire](https://img.shields.io/badge/.NET_Aspire-7B2FBE?style=for-the-badge&logo=dotnet&logoColor=white)](https://learn.microsoft.com/aspire)
+[![xUnit](https://img.shields.io/badge/Testes-xUnit-F5A623?style=for-the-badge)](LinkPulse.Tests/)
+[![MIT](https://img.shields.io/badge/Licença-MIT-22C55E?style=for-the-badge)](LICENSE)
 
 </div>
 
 ---
 
-## O que é o LinkPulse?
+## O que é
 
-LinkPulse é um **encurtador de links full-stack de produção** — não um tutorial, um projeto real. Cada pedaço da stack foi escolhido por uma razão técnica: .NET Aspire para orquestração com zero configuração, Redis com TTL inteligente para redirects abaixo de 5 ms, e uma fila `Channel<T>` que desacopla o redirect da escrita no banco para que o usuário nunca espere por I/O de banco de dados.
+LinkPulse é um encurtador de links pessoal com um objetivo direto: gerar links curtos e entender o que acontece com eles depois — quantos cliques, quando, de onde e em que dispositivo. Cada número na tela vem de um clique real, registrado de forma assíncrona para não atrasar nenhum redirecionamento.
 
----
-
-## Screenshots
-
-### Tela inicial — criar link
-
-![Home](docs/screenshots/home.png)
-
-> Cria um link curto com slug automático (Base62, 7 chars) ou customizado. Opções avançadas: slug personalizado e data de expiração.
+Não é um tutorial nem um CRUD. A stack foi escolhida por razões técnicas concretas: .NET Aspire para orquestração com zero configuração, Redis com TTL inteligente para redirects abaixo de 5 ms, e uma fila `Channel<T>` que desacopla o redirect da escrita no banco — o usuário nunca espera por I/O de banco de dados.
 
 ---
 
-### Dashboard — gerenciar links
+## Funcionalidades
 
-![Dashboard](docs/screenshots/dashboard.png)
-
-> Lista paginada de todos os links com contagem de cliques, status (ativo/expirado/inativo) e ações rápidas.
-
----
-
-### Análise de cliques
-
-![Analytics](docs/screenshots/stats.png)
-
-> Histórico de 30 dias, top referrers e breakdown por tipo de dispositivo (Mobile / Desktop / Tablet).
+- Encurtamento com **slug automático** (Base62, 7 chars, colisão-safe) ou **slug customizado**
+- **Expiração opcional** por data/hora, com reativação posterior sem perder o histórico
+- **Ativar / desativar** um link sem apagar seus cliques
+- **Analytics por link**: cliques nos últimos 30 dias, top 5 referrers, breakdown por dispositivo (Desktop / Mobile / Tablet / Bot)
+- **Dashboard** com lista paginada, busca por slug ou URL, filtro por status e ações em massa
+- **Página 404 estilizada** para links inexistentes, inativos ou expirados — resposta HTML em vez de JSON bruto
 
 ---
 
-### Página de link não encontrado
+## Stack
 
-![Not Found](docs/screenshots/link-not-found.png)
-
-> Página 404 customizada para links inexistentes, inativos ou expirados — com HTML estilizado em vez de JSON.
-
-> **Nota:** `home.png`, `dashboard.png` e `stats.png` são geradas rodando o app localmente. Execute `dotnet run` no `LinkPulse.AppHost` e depois `node docs/screenshots/capture.mjs` para preenchê-las. A imagem `link-not-found.png` já vem incluída no repositório, pois é uma página HTML estática renderizada pelo próprio backend.
+| Camada | Tecnologia |
+|---|---|
+| Orquestração | .NET Aspire 13.2 |
+| Backend | ASP.NET Core 10 Minimal API |
+| Banco de dados | SQLite + Entity Framework Core |
+| Cache | Redis via StackExchange.Redis (Aspire Service Discovery) |
+| Validação | FluentValidation |
+| Segurança HTTP | NetEscapades.AspNetCore.SecurityHeaders + Rate Limiting nativo |
+| Observabilidade | OpenTelemetry (traces, métricas, health checks) |
+| Frontend | React 19 + Vite 8 |
+| Gráficos | Recharts |
+| Diálogos | SweetAlert2 |
 
 ---
 
 ## Arquitetura
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│                     .NET Aspire AppHost                       │
-│          (orquestra tudo com um único `dotnet run`)           │
-└────────────────────────┬─────────────────────────────────────┘
-                         │ sobe
-           ┌─────────────┼──────────────┐
-           ▼             ▼              ▼
-    ┌────────────┐  ┌──────────┐  ┌─────────┐
-    │  React 19  │  │ ASP.NET  │  │  Redis  │
-    │  Vite 8    │  │ Core 10  │  │  Cache  │
-    │  :5173     │  │  :5000   │  │  :6379  │
-    └────────────┘  └────┬─────┘  └─────────┘
-                         │
-               ┌─────────┼──────────┐
-               ▼         ▼          ▼
-          ┌─────────┐ ┌──────┐ ┌──────────────┐
-          │ SQLite  │ │ OTEL │ │   Background  │
-          │   DB    │ │ Logs │ │   ClickQueue  │
-          └─────────┘ └──────┘ └──────────────┘
+┌──────────────────────────────────────────────────────────┐
+│                   LinkPulse.AppHost                       │
+│           (orquestrador .NET Aspire)                      │
+└────────────┬──────────────────┬──────────────┬───────────┘
+             │                  │              │
+             ▼                  ▼              ▼
+    ┌─────────────────┐  ┌────────────┐  ┌─────────┐
+    │  React 19       │  │ ASP.NET    │  │  Redis  │
+    │  Vite 8         │  │ Core 10    │  │  Cache  │
+    │  :5173          │  │ :5000      │  │  :6379  │
+    └─────────────────┘  └─────┬──────┘  └─────────┘
+                               │
+                 ┌─────────────┼──────────────┐
+                 ▼             ▼              ▼
+           ┌──────────┐  ┌────────┐  ┌──────────────┐
+           │  SQLite  │  │  OTEL  │  │  Background  │
+           │    DB    │  │  Logs  │  │  ClickQueue  │
+           └──────────┘  └────────┘  └──────────────┘
 ```
 
-O Aspire AppHost declara Redis e o servidor como recursos nomeados. O Service Discovery resolve `redis://cache` automaticamente — **nenhuma string de conexão hardcoded** no código da aplicação.
+O Aspire AppHost declara Redis e o servidor como recursos nomeados. O Service Discovery resolve `redis://cache` automaticamente — nenhuma string de conexão hardcoded no código da aplicação.
+
+Em desenvolvimento, o Vite roda separado e usa proxy (`/api`, `/r`) para o `LinkPulse.Server`. Em produção, o build do React é publicado na pasta `wwwroot` do servidor — um único processo serve API e frontend.
 
 ---
 
@@ -91,28 +86,28 @@ O Aspire AppHost declara Redis e o servidor como recursos nomeados. O Service Di
 GET /r/{slug}
       │
       ▼
-┌────────────┐   HIT   ┌──────────────────┐
-│   Redis    │ ──────▶ │  302 Redirect ⚡  │
-│ slug:{...} │         │    (< 5 ms)       │
-└────────────┘         └──────────────────┘
+┌────────────┐   HIT   ┌─────────────────────┐
+│   Redis    │ ──────▶ │   302 Redirect  ⚡   │
+│ slug:{...} │         │      (< 5 ms)        │
+└────────────┘         └─────────────────────┘
       │ MISS
       ▼
 ┌────────────┐
-│   SQLite   │──┬─────────────────────────────────────┐
-└────────────┘  │                                     │
-                ▼                                     ▼
-      ┌──────────────────┐              ┌─────────────────────┐
-      │  Grava no Redis  │              │  Channel<Click>     │
-      │  TTL inteligente │              │  (fire-and-forget)  │
-      └──────────────────┘              └──────────┬──────────┘
-                                                   │ background
-      ┌──────────────────┐              ┌──────────▼──────────┐
-      │   302 Redirect   │              │  ClickProcessor     │
-      │    (< 20 ms)     │              │  salva no SQLite    │
-      └──────────────────┘              └─────────────────────┘
+│   SQLite   │──┬──────────────────────────────────────┐
+└────────────┘  │                                      │
+                ▼                                      ▼
+      ┌──────────────────┐               ┌─────────────────────┐
+      │  Grava no Redis  │               │   Channel<Click>    │
+      │  TTL inteligente │               │   (fire-and-forget) │
+      └──────────────────┘               └──────────┬──────────┘
+                                                    │ background
+      ┌──────────────────┐               ┌──────────▼──────────┐
+      │   302 Redirect   │               │   ClickProcessor    │
+      │     (< 20 ms)    │               │   salva no SQLite   │
+      └──────────────────┘               └─────────────────────┘
 ```
 
-O usuário recebe o redirect **antes** do clique ser salvo no banco. O `BackgroundService` drena a fila de forma independente, com `CancellationToken` para **Graceful Shutdown** — nenhum clique é perdido ao reiniciar o servidor.
+O usuário recebe o redirect antes do clique ser salvo no banco. O `BackgroundService` drena a fila de forma independente com `CancellationToken` — nenhum clique é perdido ao reiniciar o servidor.
 
 ---
 
@@ -125,21 +120,20 @@ O usuário recebe o redirect **antes** do clique ser salvo no banco. O `Backgrou
 | **Core** | Expiração | Data/hora por link, invalida automaticamente |
 | **Core** | Ativar / Desativar | Pausa links sem apagar histórico |
 | **Core** | Analytics | 30 dias de cliques, top referrers, breakdown por dispositivo |
-| **Core** | Dashboard | Lista paginada (máx. 50/página), filtros, ações rápidas |
-| **Performance** | Cache Redis | Cache-aside com TTL que respeita expiração do link |
+| **Core** | Dashboard | Lista paginada (máx. 50/página), busca, filtros e ações rápidas |
+| **Performance** | Cache Redis | Cache-aside com TTL que respeita a expiração do link |
 | **Performance** | Fila assíncrona | `Channel<Click>` + `BackgroundService` desacopla redirect do banco |
 | **Performance** | Paginação | `PagedResult<T>` em todos os endpoints de listagem |
 | **Robustez** | Rate Limiting | ASP.NET Core nativo: 10 req/min (criação), 30 req/min (gerenciamento) por IP |
 | **Robustez** | Retry + Circuit Breaker | `AddStandardResilienceHandler` do Aspire em todos os `HttpClient` |
 | **Robustez** | Graceful Shutdown | `CancellationToken` drena a fila antes de encerrar |
-| **Robustez** | Health Checks | `/health` (readiness) + `/alive` (liveness) + OpenTelemetry |
+| **Robustez** | Health Checks | `/health` (readiness) + `/alive` (liveness) com OpenTelemetry |
 | **Segurança** | Proteção SSRF | Bloqueia IPs privados, localhost, IPv6 site-local, DNS rebinding |
 | **Segurança** | Security Headers | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` via NetEscapades |
-| **Segurança** | CORS | Restrito à origem do frontend por configuração |
+| **Segurança** | CORS | Restrito à origem do frontend configurada em `AllowedFrontendOrigins` |
 | **Qualidade** | FluentValidation | Validação Fail-Fast em todos os DTOs antes de tocar no banco |
 | **Qualidade** | ProblemDetails | Erros padronizados RFC 7807 em todas as respostas de erro |
-| **Qualidade** | Testes unitários | xUnit: DeviceDetector, SlugGenerator, UrlSecurityValidator |
-| **Qualidade** | Testes de integração | `WebApplicationFactory` + `InMemoryDatabase`, sem Docker |
+| **Qualidade** | Testes unitários | xUnit: `DeviceDetectorTests`, `SlugGeneratorTests`, `UrlSecurityValidatorTests` |
 | **Dev** | .NET Aspire | Orquestração local com Service Discovery e dashboard de observabilidade |
 
 ---
@@ -148,68 +142,61 @@ O usuário recebe o redirect **antes** do clique ser salvo no banco. O `Backgrou
 
 | Feature | Observação |
 |---|---|
-| Autenticação (API Key / JWT) | O projeto é pessoal/single-tenant. Qualquer um com acesso à API pode criar, editar ou apagar links. Pré-requisito para deploy público |
-| Versionamento de API (`/api/v1/`) | Rotas ainda estão em `/api/*`. Necessário antes de qualquer breaking change |
-| Swagger / OpenAPI | Sem documentação interativa ainda. Referência de endpoints disponível neste README |
+| Autenticação (API Key / JWT) | Projeto single-tenant. Qualquer um com acesso à API pode criar, editar ou apagar links. Pré-requisito obrigatório para deploy público |
+| Versionamento de API (`/api/v1/`) | Rotas estão em `/api/*`. Necessário antes de qualquer breaking change |
+| Swagger / OpenAPI | Sem documentação interativa. Referência completa de endpoints neste README |
 | Ambientes separados (staging / prod) | Um único `appsettings.json`. Configs de produção devem vir de variáveis de ambiente |
-| Domínio customizado por link | Requer reverse proxy (Nginx/Caddy) + modelo multi-tenant |
-| PostgreSQL | SQLite atende o volume atual. Migração só requer trocar o provider EF Core |
+| Testes de integração | Cobertura existe nos unitários; testes E2E com `WebApplicationFactory` ainda não foram adicionados |
+| PostgreSQL | SQLite atende o volume atual. Migração exige apenas trocar o provider EF Core |
 | CI/CD (GitHub Actions) | Deploy ainda é manual |
 
 ---
 
 ## Requisitos
 
-| Ferramenta | Versão |
+| Ferramenta | Versão mínima |
 |---|---|
-| [.NET SDK](https://dotnet.microsoft.com/download) | 10.0+ |
-| [Node.js](https://nodejs.org/) | 20+ |
-| [Docker](https://www.docker.com/) | Qualquer (para o Redis via Aspire) |
+| [.NET SDK](https://dotnet.microsoft.com/download) | 10.0 |
+| [Node.js](https://nodejs.org/) | 20.19 ou 22.12 |
+| [Docker Desktop](https://www.docker.com/) | Qualquer — o Aspire sobe o Redis automaticamente |
 | .NET Aspire workload | `dotnet workload install aspire` |
 
 ---
 
-## Instalação e execução
-
-### 1. Clone
+## Como rodar
 
 ```bash
+# 1. Clonar
 git clone https://github.com/Gabriel-Oliveira-Prado/LinkPulse.git
 cd LinkPulse
+
+# 2. Dependências do frontend
+cd frontend && npm install && cd ..
+
+# 3. Subir tudo com o Aspire (backend + Redis + frontend)
+dotnet run --project LinkPulse.AppHost
 ```
 
-### 2. Instale dependências do frontend
+O Aspire abre o dashboard de observabilidade automaticamente e exibe as URLs de cada serviço:
 
-```bash
-cd frontend
-npm install
-```
-
-### 3. Suba tudo com o Aspire
-
-```bash
-cd ../LinkPulse.AppHost
-dotnet run
-```
-
-O Aspire sobe tudo automaticamente — Redis via Docker e o dashboard de observabilidade:
-
-| Serviço | URL |
+| Serviço | URL padrão |
 |---|---|
 | Frontend React | http://localhost:5173 |
 | API .NET | http://localhost:5000 |
 | Aspire Dashboard | http://localhost:15888 |
 
+O frontend também pode ser rodado separadamente com `npm run dev` dentro de `frontend/` — nesse caso o `LinkPulse.Server` precisa estar rodando à parte para o proxy do Vite funcionar.
+
+O EF Core aplica as migrations automaticamente na inicialização. O arquivo `linkpulse.db` é criado na primeira execução — nenhum comando manual necessário.
+
 ---
 
 ## Configuração
 
-| Variável / chave | Onde | Descrição |
+| Chave | Onde | Descrição |
 |---|---|---|
-| `ConnectionStrings:DefaultConnection` | `appsettings.json` / env var | String de conexão do SQLite |
-| `AllowedFrontendOrigins` | `appsettings.json` | Origens permitidas no CORS |
-
-O EF Core aplica as migrations automaticamente na inicialização — nenhum comando manual necessário.
+| `ConnectionStrings:DefaultConnection` | `appsettings.json` / env var | Caminho do arquivo SQLite |
+| `AllowedFrontendOrigins` | `appsettings.json` | Origens permitidas no CORS (sem `*` em produção) |
 
 ---
 
@@ -217,21 +204,38 @@ O EF Core aplica as migrations automaticamente na inicialização — nenhum com
 
 Base URL: `http://localhost:5000`
 
-### `POST /api/links` — Criar link
+### Tabela de endpoints
+
+| Método | Rota | Descrição | Rate limit |
+|---|---|---|---|
+| `POST` | `/api/links` | Cria um link curto | 10 req/min por IP |
+| `GET` | `/api/links` | Lista links paginados (`?page=&pageSize=`) | 30 req/min por IP |
+| `GET` | `/api/links/{slug}/stats` | Analytics do link | 30 req/min por IP |
+| `PATCH` | `/api/links/{slug}/toggle` | Ativa ou desativa o link | 30 req/min por IP |
+| `PATCH` | `/api/links/{slug}/expiration` | Atualiza ou remove a data de expiração | 30 req/min por IP |
+| `DELETE` | `/api/links/{slug}` | Exclui o link e seu histórico permanentemente | 30 req/min por IP |
+| `DELETE` | `/api/links/clear-all?confirm=true` | Remove todos os links ⚠️ | 30 req/min por IP |
+| `GET` | `/r/{slug}` | Redireciona para a URL original | — |
+| `GET` | `/health` | Readiness check | — |
+| `GET` | `/alive` | Liveness check | — |
+
+---
+
+### `POST /api/links`
 
 ```json
 // Request
 {
-  "originalUrl": "https://www.example.com/pagina-longa",
-  "customSlug": "meu-link",           // opcional
-  "expiresAt": "2025-12-31T23:59:59Z" // opcional
+  "originalUrl": "https://www.example.com/pagina-muito-longa",
+  "customSlug": "meu-link",            // opcional
+  "expiresAt": "2025-12-31T23:59:59Z"  // opcional
 }
 
 // 201 Created
 {
   "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
   "slug": "meu-link",
-  "originalUrl": "https://www.example.com/pagina-longa",
+  "originalUrl": "https://www.example.com/pagina-muito-longa",
   "createdAt": "2025-01-15T10:30:00Z",
   "expiresAt": "2025-12-31T23:59:59Z",
   "isActive": true,
@@ -241,20 +245,20 @@ Base URL: `http://localhost:5000`
 
 | Status | Quando |
 |---|---|
-| `400` | URL inválida ou slug com caracteres proibidos |
+| `400` | URL inválida, esquema não-HTTP/HTTPS, campo ausente |
 | `409` | Slug customizado já em uso |
-| `429` | Rate limit excedido (10 req/min) |
+| `429` | Rate limit excedido |
 
 ---
 
-### `GET /api/links` — Listar com paginação
+### `GET /api/links`
 
 ```
 GET /api/links?page=1&pageSize=10
 
 // 200 OK
 {
-  "items": [...],
+  "items": [ ... ],
   "totalCount": 37,
   "page": 1,
   "pageSize": 10,
@@ -266,12 +270,16 @@ GET /api/links?page=1&pageSize=10
 
 ---
 
-### `GET /api/links/{slug}/stats` — Analytics
+### `GET /api/links/{slug}/stats`
 
 ```json
 // 200 OK
 {
   "slug": "meu-link",
+  "originalUrl": "https://www.example.com/pagina-muito-longa",
+  "createdAt": "2025-01-15T10:30:00Z",
+  "expiresAt": null,
+  "isActive": true,
   "totalClicks": 142,
   "clicksByDay": [
     { "date": "2025-01-01", "count": 12 },
@@ -290,93 +298,79 @@ GET /api/links?page=1&pageSize=10
 
 ---
 
-### `PATCH /api/links/{slug}/toggle` — Ativar / Desativar
+### `PATCH /api/links/{slug}/toggle`
 
 Sem body. Inverte `isActive` e invalida o cache Redis imediatamente. Retorna `200 OK` com o link atualizado.
 
 ---
 
-### `PATCH /api/links/{slug}/expiration` — Atualizar expiração
+### `PATCH /api/links/{slug}/expiration`
 
 ```json
-{ "expiresAt": "2026-06-30T23:59:59Z" }  // null remove a expiração
+{ "expiresAt": "2026-06-30T23:59:59Z" }
 ```
 
-Data no passado → `400`. Slug inexistente → `404`.
+`null` remove a expiração. Data no passado → `400`. Slug inexistente → `404`.
 
 ---
 
-### `DELETE /api/links/{slug}` — Excluir link
+### `DELETE /api/links/{slug}`
 
 Remove permanentemente o link e todo seu histórico de cliques. Retorna `204 No Content`.
 
 ---
 
-### `DELETE /api/links/clear-all?confirm=true` — Limpar tudo
+### `DELETE /api/links/clear-all?confirm=true`
 
-Operação destrutiva. Requer `?confirm=true`. Esvazia o banco e o cache Redis. Retorna `204 No Content`.
+Remove todos os links e cliques. Requer `?confirm=true` na query string. Retorna `204 No Content`.
+
+> ⚠️ Sem autenticação nem rate limiting adicional. Não exponha publicamente sem proteger este endpoint.
 
 ---
 
-### `GET /r/{slug}` — Redirecionar
+### `GET /r/{slug}`
 
 | Status | Quando |
 |---|---|
 | `302 Found` | Link ativo e válido → redireciona para `originalUrl` |
-| `404 Not Found` | Slug inexistente, link inativo ou expirado |
-
----
-
-## Rate Limiting
-
-Implementado com a API nativa do ASP.NET Core (Fixed Window por IP). Em Development o limite é 1000 req/min para facilitar testes.
-
-| Política | Endpoints | Limite | Janela |
-|---|---|---|---|
-| `LinkCreationPolicy` | `POST /api/links` | 10 req/min por IP | 1 minuto |
-| `ApiManagementPolicy` | Demais rotas `/api/*` | 30 req/min por IP | 1 minuto |
-
-Resposta ao exceder: `429 Too Many Requests` com body `ProblemDetails`.
+| `404 Not Found` | Slug inexistente, link inativo ou expirado → página HTML estilizada |
 
 ---
 
 ## Health Checks
 
-| Endpoint | Tipo | Para usar em |
+| Endpoint | Tipo | Uso |
 |---|---|---|
-| `GET /health` | **Readiness** | Kubernetes `readinessProbe` — app pronta para tráfego |
-| `GET /alive` | **Liveness** | Kubernetes `livenessProbe` — processo vivo |
+| `GET /health` | Readiness | Kubernetes `readinessProbe` — app pronta para receber tráfego |
+| `GET /alive` | Liveness | Kubernetes `livenessProbe` — processo respondendo |
 
-Ambos retornam `200 OK`. O `/health` filtra traces do OpenTelemetry para não poluir os dashboards de observabilidade.
+Ambos retornam `200 OK`. O `/health` é excluído dos traces do OpenTelemetry para não poluir os dashboards.
+
+---
+
+## Segurança
+
+- **Anti-SSRF**: URLs com esquema diferente de `http`/`https`, apontando para `localhost`, IPs privados (10.x, 172.16–31.x, 192.168.x), loopback ou IPv6 site-local são rejeitadas na criação, incluindo verificação de DNS rebinding
+- **Rate limiting** nativo do ASP.NET Core (Fixed Window por IP) em todos os endpoints de gerenciamento
+- **CORS restrito** à origem configurada em `AllowedFrontendOrigins` — sem `*` em produção
+- **Security headers** via NetEscapades: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`
+- **Validação de entrada** centralizada via FluentValidation em todos os DTOs — rejeita a requisição antes de qualquer operação no banco
+- Nenhuma credencial commitada — `*.db` e `appsettings.Production.json` estão no `.gitignore`
 
 ---
 
 ## Testes
 
-### Unitários
-
 ```bash
 cd LinkPulse.Tests
-dotnet test --filter "Category!=Integration"
+dotnet test
 ```
 
 | Suite | O que cobre |
 |---|---|
-| `DeviceDetectorTests` | Classificação Mobile / Desktop / Tablet por User-Agent |
-| `SlugGeneratorTests` | Unicidade, tamanho (7 chars) e charset Base62 |
-| `UrlSecurityValidatorTests` | Bloqueio de IPs privados, localhost, URLs malformadas, SSRF |
-
-### Integração
-
-```bash
-dotnet test --filter "Category=Integration"
-```
-
-Sobem a API completa **em memória, sem Docker**. A `LinkPulseWebFactory` substitui:
-- SQLite → `InMemoryDatabase` isolado por suite (sem contaminação entre testes paralelos)
-- Redis → removido (endpoints fazem fallback gracioso com `redis == null`)
-
-Cobre todos os endpoints: criação, listagem paginada, analytics, toggle, expiração, deleção, redirecionamento e health checks.
+| `DeviceDetectorTests` | Classificação Mobile / Desktop / Tablet / Bot por User-Agent |
+| `SlugGeneratorTests` | Unicidade, tamanho (7 chars) e charset Base62 do slug gerado |
+| `UrlSecurityValidatorTests` | Bloqueio de IPs privados, localhost, IPv6, URLs malformadas, SSRF |
 
 ---
 
@@ -384,62 +378,42 @@ Cobre todos os endpoints: criação, listagem paginada, analytics, toggle, expir
 
 ```
 LinkPulse/
-├── LinkPulse.AppHost/              # Orquestrador .NET Aspire
-│   └── AppHost.cs                  # Declara Redis, servidor e frontend como recursos nomeados
+├── LinkPulse.AppHost/
+│   └── AppHost.cs                   # Declara Redis, servidor e frontend como recursos nomeados
 │
-├── LinkPulse.Server/               # ASP.NET Core 10 Minimal API
+├── LinkPulse.Server/
 │   ├── Endpoints/
-│   │   ├── LinkEndpoints.cs        # Todos os endpoints /api/links e /r/{slug}
-│   │   └── ErrorPages.cs           # HTML customizado para 404 não-API
+│   │   ├── LinkEndpoints.cs         # Todos os endpoints /api/links e /r/{slug}
+│   │   └── ErrorPages.cs            # Página 404 HTML para links inexistentes/inativos/expirados
 │   ├── Services/
-│   │   ├── ClickQueue.cs           # Channel<Click> + ClickProcessorBackgroundService
-│   │   ├── DeviceDetector.cs       # Classificação Mobile/Desktop/Tablet por User-Agent
-│   │   ├── SlugGenerator.cs        # Base62, 7 chars, colisão-safe
-│   │   └── UrlSecurityValidator.cs # Anti-SSRF: IPs privados, localhost, IPv6, DNS rebinding
+│   │   ├── ClickQueue.cs            # Channel<Click> + ClickProcessorBackgroundService
+│   │   ├── DeviceDetector.cs        # Classifica dispositivos por User-Agent
+│   │   ├── SlugGenerator.cs         # Base62, 7 chars, colisão-safe
+│   │   └── UrlSecurityValidator.cs  # Anti-SSRF: valida e normaliza URLs
 │   ├── Data/
-│   │   └── LinkPulseDbContext.cs   # EF Core + SQLite, migrations automáticas no startup
-│   ├── Models/                     # Link.cs, Click.cs
-│   ├── Dtos/                       # LinkDtos.cs — DTOs + FluentValidation validators
-│   ├── Extensions.cs               # Health checks, OpenTelemetry, Service Discovery, Retry
-│   ├── Program.cs                  # Pipeline completo com todos os middlewares
+│   │   └── LinkPulseDbContext.cs    # EF Core + SQLite, migrations automáticas no startup
+│   ├── Models/                      # Link.cs, Click.cs
+│   ├── Dtos/                        # LinkDtos.cs com DTOs e validators FluentValidation
+│   ├── Extensions.cs                # Health checks, OpenTelemetry, Retry, Service Discovery
+│   ├── Program.cs                   # Pipeline completo
 │   └── appsettings.json
 │
-├── LinkPulse.Tests/                # xUnit
+├── LinkPulse.Tests/
 │   ├── DeviceDetectorTests.cs
 │   ├── SlugGeneratorTests.cs
 │   └── UrlSecurityValidatorTests.cs
 │
-├── frontend/                       # React 19 + Vite 8
-│   └── src/
-│       ├── components/             # Button, Input, Card, Badge, Skeleton, PulseLoader, Logo
-│       ├── lib/
-│       │   ├── api.js              # fetchWithTimeout (10s AbortController) + erros centralizados
-│       │   └── swal.js             # Wrapper SweetAlert2 para toasts
-│       └── pages/
-│           ├── Home.jsx            # Criar link + lista de recentes
-│           ├── Dashboard.jsx       # Lista paginada + ações em massa
-│           └── LinkStats.jsx       # Gráfico 30 dias + referrers + dispositivos
-│
-└── docs/screenshots/               # Capturas de tela das 4 telas do app
+└── frontend/
+    └── src/
+        ├── components/              # Button, Input, Card, Badge, Skeleton, PulseLoader, Logo
+        ├── lib/
+        │   ├── api.js               # fetchWithTimeout (AbortController 10s) + erros centralizados
+        │   └── swal.js              # Wrapper SweetAlert2
+        └── pages/
+            ├── Home.jsx             # Criar link + lista dos últimos criados
+            ├── Dashboard.jsx        # Lista paginada com filtros e ações
+            └── LinkStats.jsx        # Gráfico de área 30 dias + referrers + donut de dispositivos
 ```
-
----
-
-## Roadmap
-
-| Feature | Status |
-|---|---|
-| Cache Redis com TTL inteligente | ✅ Implementado |
-| Fila assíncrona + Graceful Shutdown | ✅ Implementado |
-| Rate Limiting nativo ASP.NET Core | ✅ Implementado |
-| FluentValidation (Fail-Fast) | ✅ Implementado |
-| Proteção SSRF | ✅ Implementado |
-| Security Headers (NetEscapades) | ✅ Implementado |
-| Health Checks + OpenTelemetry | ✅ Implementado |
-| Retry + Circuit Breaker (Aspire) | ✅ Implementado |
-| Paginação | ✅ Implementado |
-| Testes unitários (xUnit) | ✅ Implementado |
-| Testes de integração (WebApplicationFactory) | ✅ Implementado |
 
 ---
 
