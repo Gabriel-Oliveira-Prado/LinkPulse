@@ -2,246 +2,343 @@ using FluentValidation;
 using LinkPulse.Server.Data;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Models;
+using LinkPulse.Server.Security;
 using LinkPulse.Server.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using StackExchange.Redis;
+using System.Security.Claims;
 
 namespace LinkPulse.Server.Endpoints;
 
-/// <summary>
-/// Endpoints da API versionados sob /api/v1/.
-/// </summary>
 public static class LinkEndpointsV1
 {
-    public record CachedLink(Guid Id, string OriginalUrl, bool IsActive, DateTimeOffset? ExpiresAt);
-
     public static IEndpointRouteBuilder MapLinkEndpointsV1(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/v1")
-            .WithTags("Links v1");
+            .WithTags("Links v1")
+            .AddEndpointFilter<AntiforgeryEndpointFilter>()
+            .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy);
 
-        // POST /api/v1/links — Criação de link curto
         group.MapPost("/links", async Task<IResult> (
             CreateLinkRequest request,
             IValidator<CreateLinkRequest> validator,
             LinkPulseDbContext db,
-            [FromServices] IConnectionMultiplexer? redis) =>
+            ClaimsPrincipal user,
+            CancellationToken cancellationToken) =>
         {
-            var validationResult = await validator.ValidateAsync(request);
+            string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
+            var validationResult = await validator.ValidateAsync(request, cancellationToken);
             if (!validationResult.IsValid)
                 return Results.ValidationProblem(validationResult.ToDictionary());
 
-            string slug;
+            string normalizedUrl = UrlSecurityValidator.NormalizeUrl(request.OriginalUrl);
+            string? customSlug = request.CustomSlug?.Trim();
 
-            if (!string.IsNullOrWhiteSpace(request.CustomSlug))
+            if (customSlug is not null && await db.Links.AnyAsync(l => l.Slug == customSlug, cancellationToken))
+                return SlugConflict(customSlug);
+
+            const int maximumAttempts = 10;
+            int attempts = customSlug is null ? maximumAttempts : 1;
+
+            for (int attempt = 0; attempt < attempts; attempt++)
             {
-                slug = request.CustomSlug.Trim();
-                bool exists = await db.Links.AnyAsync(l => l.Slug == slug);
-                if (exists)
+                string slug = customSlug ?? SlugGenerator.Generate(7);
+                var link = new Link
                 {
-                    return Results.Conflict(new ProblemDetails
-                    {
-                        Status = StatusCodes.Status409Conflict,
-                        Title = "Slug em uso",
-                        Detail = $"O slug customizado '{slug}' já está sendo utilizado."
-                    });
+                    Id = Guid.NewGuid(),
+                    OwnerId = ownerId,
+                    Slug = slug,
+                    OriginalUrl = normalizedUrl,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    ExpiresAt = request.ExpiresAt,
+                    IsActive = true
+                };
+
+                db.Links.Add(link);
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                    return Results.Created(
+                        $"/api/v1/links/{link.Slug}/stats",
+                        ToDto(link, totalClicks: 0));
+                }
+                catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
+                {
+                    db.Entry(link).State = EntityState.Detached;
+                    if (customSlug is not null)
+                        return SlugConflict(customSlug);
                 }
             }
-            else
-            {
-                int retries = 0;
-                do { slug = SlugGenerator.Generate(7); retries++; }
-                while (await db.Links.AnyAsync(l => l.Slug == slug) && retries < 10);
-            }
 
-            var link = new Link
-            {
-                Id = Guid.NewGuid(),
-                Slug = slug,
-                OriginalUrl = UrlSecurityValidator.NormalizeUrl(request.OriginalUrl),
-                CreatedAt = DateTimeOffset.UtcNow,
-                ExpiresAt = request.ExpiresAt,
-                IsActive = true
-            };
-
-            db.Links.Add(link);
-            await db.SaveChangesAsync();
-
-            var dto = new LinkDto(link.Id, link.Slug, link.OriginalUrl, link.CreatedAt, link.ExpiresAt, link.IsActive, 0);
-            return Results.Created($"/api/v1/links/{link.Slug}/stats", dto);
+            return Results.Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Não foi possível gerar um slug único",
+                detail: "Tente criar o link novamente.");
         })
         .RequireRateLimiting("LinkCreationPolicy")
         .WithName("v1_CreateLink")
-        .WithSummary("Cria um link curto")
-        .WithDescription("Cria um novo link curto com slug automático ou customizado. Slug customizado retorna 409 se já existir.");
+        .WithSummary("Cria um link curto");
 
-        // GET /api/v1/links — Listagem paginada
         group.MapGet("/links", async Task<IResult> (
             LinkPulseDbContext db,
+            ClaimsPrincipal user,
             int page = 1,
-            int pageSize = 10) =>
+            int pageSize = 10,
+            CancellationToken cancellationToken = default) =>
         {
             page = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 1, 50);
 
-            var query = db.Links.AsNoTracking();
-            int totalCount = await query.CountAsync();
+            string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
+            var query = db.Links.AsNoTracking().Where(link => link.OwnerId == ownerId);
+            int totalCount = await query.CountAsync(cancellationToken);
             int totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+            long offset = ((long)page - 1) * pageSize;
 
-            var items = await query
-                .OrderByDescending(l => l.CreatedAt)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(l => new LinkDto(l.Id, l.Slug, l.OriginalUrl, l.CreatedAt, l.ExpiresAt, l.IsActive, l.Clicks.Count()))
-                .ToListAsync();
+            List<LinkDto> items = offset > int.MaxValue
+                ? []
+                : await query
+                    .OrderByDescending(l => l.CreatedAt)
+                    .Skip((int)offset)
+                    .Take(pageSize)
+                    .Select(l => new LinkDto(
+                        l.Id,
+                        l.Slug,
+                        l.OriginalUrl,
+                        l.CreatedAt,
+                        l.ExpiresAt,
+                        l.IsActive,
+                        l.Clicks.Count()))
+                    .ToListAsync(cancellationToken);
 
             return Results.Ok(new PagedResult<LinkDto>(items, totalCount, page, pageSize, totalPages));
         })
         .RequireRateLimiting("ApiManagementPolicy")
         .WithName("v1_GetLinks")
-        .WithSummary("Lista links com paginação")
-        .WithDescription("Retorna lista paginada de links. Parâmetros: page (padrão 1), pageSize (padrão 10, máximo 50).");
+        .WithSummary("Lista links com paginação");
 
-        // GET /api/v1/links/{slug}/stats — Analíticas
-        group.MapGet("/links/{slug}/stats", async Task<IResult> (string slug, LinkPulseDbContext db) =>
+        group.MapGet("/links/{slug}/stats", async Task<IResult> (
+            string slug,
+            LinkPulseDbContext db,
+            ClaimsPrincipal user,
+            CancellationToken cancellationToken) =>
         {
-            var link = await db.Links.AsNoTracking().Include(l => l.Clicks).FirstOrDefaultAsync(l => l.Slug == slug);
-            if (link == null) return Results.NotFound();
+            string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
+            var link = await db.Links
+                .AsNoTracking()
+                .Where(l => l.Slug == slug && l.OwnerId == ownerId)
+                .Select(l => new
+                {
+                    l.Id,
+                    l.Slug,
+                    l.OriginalUrl,
+                    l.CreatedAt,
+                    l.ExpiresAt,
+                    l.IsActive
+                })
+                .FirstOrDefaultAsync(cancellationToken);
 
-            int totalClicks = link.Clicks.Count;
-            var thirtyDaysAgo = DateTimeOffset.UtcNow.Date.AddDays(-29);
+            if (link is null)
+                return Results.NotFound();
 
-            var rawClicksByDay = link.Clicks
-                .Where(c => c.Timestamp.Date >= thirtyDaysAgo)
-                .GroupBy(c => c.Timestamp.Date.ToString("yyyy-MM-dd"))
-                .ToDictionary(g => g.Key, g => g.Count());
+            var clickQuery = db.Clicks.AsNoTracking().Where(c => c.LinkId == link.Id);
+            int totalClicks = await clickQuery.CountAsync(cancellationToken);
+
+            var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+            var thirtyDaysAgo = today.AddDays(-29);
+            var recentTimestamps = await clickQuery
+                .Where(c => c.Timestamp >= thirtyDaysAgo)
+                .Select(c => c.Timestamp)
+                .ToListAsync(cancellationToken);
+
+            var countsByDay = recentTimestamps
+                .GroupBy(timestamp => timestamp.UtcDateTime.ToString("yyyy-MM-dd"))
+                .ToDictionary(grouping => grouping.Key, grouping => grouping.Count());
 
             var clicksByDay = Enumerable.Range(0, 30)
-                .Select(i => DateTimeOffset.UtcNow.Date.AddDays(-29 + i).ToString("yyyy-MM-dd"))
-                .Select(date => new ClickByDayDto(date, rawClicksByDay.GetValueOrDefault(date, 0)))
+                .Select(day => today.AddDays(-29 + day).ToString("yyyy-MM-dd"))
+                .Select(date => new ClickByDayDto(date, countsByDay.GetValueOrDefault(date)))
                 .ToList();
 
-            var topReferrers = link.Clicks
-                .GroupBy(c => string.IsNullOrWhiteSpace(c.Referrer) ? "Direto / Desconhecido" : c.Referrer)
-                .OrderByDescending(g => g.Count()).Take(5)
-                .Select(g => new ReferrerDto(g.Key, g.Count())).ToList();
+            var topReferrers = await clickQuery
+                .GroupBy(c => c.Referrer ?? "Direto / Desconhecido")
+                .OrderByDescending(grouping => grouping.Count())
+                .Take(5)
+                .Select(grouping => new ReferrerDto(grouping.Key, grouping.Count()))
+                .ToListAsync(cancellationToken);
 
-            var deviceBreakdown = link.Clicks
-                .GroupBy(c => string.IsNullOrWhiteSpace(c.DeviceType) ? "Desconhecido" : c.DeviceType)
-                .OrderByDescending(g => g.Count())
-                .Select(g => new DeviceBreakdownDto(g.Key, g.Count())).ToList();
+            var deviceBreakdown = await clickQuery
+                .GroupBy(c => c.DeviceType ?? "Desconhecido")
+                .OrderByDescending(grouping => grouping.Count())
+                .Select(grouping => new DeviceBreakdownDto(grouping.Key, grouping.Count()))
+                .ToListAsync(cancellationToken);
 
-            return Results.Ok(new LinkStatsDto(link.Slug, link.OriginalUrl, link.CreatedAt, link.ExpiresAt, link.IsActive, totalClicks, clicksByDay, topReferrers, deviceBreakdown));
+            return Results.Ok(new LinkStatsDto(
+                link.Slug,
+                link.OriginalUrl,
+                link.CreatedAt,
+                link.ExpiresAt,
+                link.IsActive,
+                totalClicks,
+                clicksByDay,
+                topReferrers,
+                deviceBreakdown));
         })
         .RequireRateLimiting("ApiManagementPolicy")
         .WithName("v1_GetLinkStats")
-        .WithSummary("Analíticas do link")
-        .WithDescription("Retorna cliques dos últimos 30 dias, top referrers e breakdown por dispositivo.");
+        .WithSummary("Retorna as analíticas do link");
 
-        // PATCH /api/v1/links/{slug}/toggle — Ativar/Desativar
-        group.MapPatch("/links/{slug}/toggle", async Task<IResult> (string slug, LinkPulseDbContext db, [FromServices] IConnectionMultiplexer? redis) =>
+        group.MapPatch("/links/{slug}/toggle", async Task<IResult> (
+            string slug,
+            LinkPulseDbContext db,
+            LinkCache cache,
+            ClaimsPrincipal user,
+            CancellationToken cancellationToken) =>
         {
-            var link = await db.Links.Include(l => l.Clicks).FirstOrDefaultAsync(l => l.Slug == slug);
-            if (link == null) return Results.NotFound();
+            string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
+            var link = await db.Links.FirstOrDefaultAsync(
+                l => l.Slug == slug && l.OwnerId == ownerId,
+                cancellationToken);
+            if (link is null)
+                return Results.NotFound();
 
             link.IsActive = !link.IsActive;
-            await db.SaveChangesAsync();
-            await InvalidateCacheAsync(redis, slug);
+            await db.SaveChangesAsync(cancellationToken);
+            await cache.RemoveAsync(slug);
 
-            var dto = new LinkDto(link.Id, link.Slug, link.OriginalUrl, link.CreatedAt, link.ExpiresAt, link.IsActive, link.Clicks.Count);
-            return Results.Ok(dto);
+            int totalClicks = await db.Clicks.CountAsync(c => c.LinkId == link.Id, cancellationToken);
+            return Results.Ok(ToDto(link, totalClicks));
         })
         .RequireRateLimiting("ApiManagementPolicy")
         .WithName("v1_ToggleLinkActive")
-        .WithSummary("Ativa ou desativa um link")
-        .WithDescription("Alterna o status IsActive do link. Invalida o cache Redis imediatamente.");
+        .WithSummary("Ativa ou desativa um link");
 
-        // PATCH /api/v1/links/{slug}/expiration — Atualizar expiração
-        group.MapPatch("/links/{slug}/expiration", async Task<IResult> (string slug, UpdateExpirationRequest request, LinkPulseDbContext db, [FromServices] IConnectionMultiplexer? redis) =>
+        group.MapPatch("/links/{slug}/expiration", async Task<IResult> (
+            string slug,
+            UpdateExpirationRequest request,
+            LinkPulseDbContext db,
+            LinkCache cache,
+            ClaimsPrincipal user,
+            CancellationToken cancellationToken) =>
         {
-            var link = await db.Links.Include(l => l.Clicks).FirstOrDefaultAsync(l => l.Slug == slug);
-            if (link == null) return Results.NotFound();
+            string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
+            var link = await db.Links.FirstOrDefaultAsync(
+                l => l.Slug == slug && l.OwnerId == ownerId,
+                cancellationToken);
+            if (link is null)
+                return Results.NotFound();
 
-            if (request.ExpiresAt.HasValue && request.ExpiresAt.Value <= DateTimeOffset.UtcNow)
-                return Results.BadRequest(new ProblemDetails { Detail = "A nova data de expiração deve ser no futuro." });
+            if (request.ExpiresAt is { } expiresAt && expiresAt <= DateTimeOffset.UtcNow)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Data de expiração inválida",
+                    detail: "A nova data de expiração deve ser no futuro.");
+            }
 
             link.ExpiresAt = request.ExpiresAt;
             link.IsActive = true;
-            await db.SaveChangesAsync();
-            await InvalidateCacheAsync(redis, slug);
+            await db.SaveChangesAsync(cancellationToken);
+            await cache.RemoveAsync(slug);
 
-            var dto = new LinkDto(link.Id, link.Slug, link.OriginalUrl, link.CreatedAt, link.ExpiresAt, link.IsActive, link.Clicks.Count);
-            return Results.Ok(dto);
+            int totalClicks = await db.Clicks.CountAsync(c => c.LinkId == link.Id, cancellationToken);
+            return Results.Ok(ToDto(link, totalClicks));
         })
         .RequireRateLimiting("ApiManagementPolicy")
         .WithName("v1_UpdateLinkExpiration")
-        .WithSummary("Atualiza data de expiração")
-        .WithDescription("Define nova data de expiração (deve ser futura). Reativa o link automaticamente.");
+        .WithSummary("Atualiza a data de expiração");
 
-        // DELETE /api/v1/links/{slug} — Excluir link
-        group.MapDelete("/links/{slug}", async Task<IResult> (string slug, LinkPulseDbContext db, [FromServices] IConnectionMultiplexer? redis) =>
+        group.MapDelete("/links/{slug}", async Task<IResult> (
+            string slug,
+            LinkPulseDbContext db,
+            LinkCache cache,
+            ClaimsPrincipal user,
+            CancellationToken cancellationToken) =>
         {
-            var link = await db.Links.FirstOrDefaultAsync(l => l.Slug == slug);
-            if (link == null) return Results.NotFound();
+            string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
+            var link = await db.Links.FirstOrDefaultAsync(
+                l => l.Slug == slug && l.OwnerId == ownerId,
+                cancellationToken);
+            if (link is null)
+                return Results.NotFound();
 
             db.Links.Remove(link);
-            await db.SaveChangesAsync();
-            await InvalidateCacheAsync(redis, slug);
+            await db.SaveChangesAsync(cancellationToken);
+            await cache.RemoveAsync(slug);
 
             return Results.NoContent();
         })
         .RequireRateLimiting("ApiManagementPolicy")
         .WithName("v1_DeleteLink")
-        .WithSummary("Exclui um link")
-        .WithDescription("Remove permanentemente o link e todo seu histórico de cliques.");
+        .WithSummary("Exclui um link");
 
-        // DELETE /api/v1/links/clear-all — Limpar tudo
-        group.MapDelete("/links/clear-all", async Task<IResult> ([FromQuery] bool? confirm, LinkPulseDbContext db, [FromServices] IConnectionMultiplexer? redis) =>
+        group.MapDelete("/links/clear-all", async Task<IResult> (
+            [FromQuery] bool? confirm,
+            LinkPulseDbContext db,
+            LinkCache cache,
+            ClaimsPrincipal user,
+            CancellationToken cancellationToken) =>
         {
             if (confirm != true)
-                return Results.BadRequest(new ProblemDetails
-                {
-                    Status = 400,
-                    Title = "Confirmação necessária",
-                    Detail = "Inclua '?confirm=true' na requisição para confirmar a exclusão de todos os links."
-                });
-
-            db.Clicks.RemoveRange(db.Clicks);
-            db.Links.RemoveRange(db.Links);
-            await db.SaveChangesAsync();
-
-            if (redis != null)
             {
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        foreach (var ep in redis.GetEndPoints())
-                            await redis.GetServer(ep).FlushDatabaseAsync();
-                    }
-                    catch { }
-                });
+                return Results.Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Confirmação necessária",
+                    detail: "Inclua '?confirm=true' para confirmar a exclusão de todos os links.");
             }
 
+            string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
+
+            if (db.Database.IsRelational())
+            {
+                await db.Clicks
+                    .Where(click => click.Link.OwnerId == ownerId)
+                    .ExecuteDeleteAsync(cancellationToken);
+                await db.Links
+                    .Where(link => link.OwnerId == ownerId)
+                    .ExecuteDeleteAsync(cancellationToken);
+            }
+            else
+            {
+                var ownedLinks = await db.Links
+                    .Where(link => link.OwnerId == ownerId)
+                    .ToListAsync(cancellationToken);
+                var ownedLinkIds = ownedLinks.Select(link => link.Id).ToList();
+                var ownedClicks = await db.Clicks
+                    .Where(click => ownedLinkIds.Contains(click.LinkId))
+                    .ToListAsync(cancellationToken);
+                db.Clicks.RemoveRange(ownedClicks);
+                db.Links.RemoveRange(ownedLinks);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            await cache.ClearAsync();
             return Results.NoContent();
         })
         .RequireRateLimiting("ApiManagementPolicy")
         .WithName("v1_ClearAllLinks")
-        .WithSummary("Remove todos os links")
-        .WithDescription("Operação destrutiva. Requer ?confirm=true. Esvazia o banco e o cache Redis.");
+        .WithSummary("Remove todos os links");
 
         return routes;
     }
 
-    private static Task InvalidateCacheAsync(IConnectionMultiplexer? redis, string slug)
-    {
-        if (redis == null) return Task.CompletedTask;
+    private static LinkDto ToDto(Link link, int totalClicks) => new(
+        link.Id,
+        link.Slug,
+        link.OriginalUrl,
+        link.CreatedAt,
+        link.ExpiresAt,
+        link.IsActive,
+        totalClicks);
 
-        return Task.Run(async () =>
-        {
-            try { await redis.GetDatabase().KeyDeleteAsync($"slug:{slug}"); }
-            catch { }
-        });
-    }
+    private static IResult SlugConflict(string slug) => Results.Conflict(new ProblemDetails
+    {
+        Status = StatusCodes.Status409Conflict,
+        Title = "Slug em uso",
+        Detail = $"O slug customizado '{slug}' já está sendo utilizado."
+    });
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception) =>
+        exception.InnerException is SqliteException { SqliteErrorCode: 19 };
 }

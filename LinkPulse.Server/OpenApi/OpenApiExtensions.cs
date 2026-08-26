@@ -5,7 +5,6 @@ namespace LinkPulse.Server.OpenApi;
 /// <summary>
 /// Configura o Swagger / OpenAPI com:
 /// - Documento versionado (v1)
-/// - Esquema de segurança X-Api-Key
 /// - Informações de contato e licença
 /// - Servers para cada ambiente (dev, staging, prod)
 /// 
@@ -29,8 +28,9 @@ public static class OpenApiExtensions
                 Description = """
                     API de encurtamento de links com análise de cliques em tempo real.
                     
-                    **Autenticação:** todas as rotas `/api/v1/*` exigem o header `X-Api-Key`.  
-                    Rotas públicas (redirecionamento `/r/{slug}`, `/health`, `/alive`) não requerem chave.
+                    O navegador recebe automaticamente uma sessão visitante em cookie HttpOnly, sem cadastro obrigatório.
+                    Contas locais são opcionais para recuperar links em outros navegadores. Cada proprietário gerencia somente seus links.
+                    Redirecionamentos e health checks permanecem públicos.
                     
                     **Rate Limiting:**
                     - `POST /api/v1/links` → 10 req/min por IP
@@ -45,32 +45,6 @@ public static class OpenApiExtensions
                 {
                     Name = "MIT",
                     Url = new Uri("https://opensource.org/licenses/MIT")
-                }
-            });
-
-            // ── Esquema de segurança: X-Api-Key header ────────────────────────
-            const string securityScheme = "ApiKey";
-
-            options.AddSecurityDefinition(securityScheme, new OpenApiSecurityScheme
-            {
-                Name = "X-Api-Key",
-                Type = SecuritySchemeType.ApiKey,
-                In = ParameterLocation.Header,
-                Description = "Insira sua API Key no campo abaixo. Exemplo: `minha-chave-secreta`"
-            });
-
-            options.AddSecurityRequirement(new OpenApiSecurityRequirement
-            {
-                {
-                    new OpenApiSecurityScheme
-                    {
-                        Reference = new OpenApiReference
-                        {
-                            Type = ReferenceType.SecurityScheme,
-                            Id = securityScheme
-                        }
-                    },
-                    []
                 }
             });
 

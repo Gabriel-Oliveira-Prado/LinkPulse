@@ -1,9 +1,12 @@
-import React, { useState, lazy, Suspense } from 'react';
-import { PlusCircle, LayoutDashboard, BarChart2 } from 'lucide-react';
+import React, { useEffect, useState, lazy, Suspense } from 'react';
+import { PlusCircle, LayoutDashboard, BarChart2, LogOut, UserRound } from 'lucide-react';
 import { Home } from './pages/Home.jsx';
 import { Dashboard } from './pages/Dashboard.jsx';
 import { Logo } from './components/Logo.jsx';
 import { PulseLoader } from './components/PulseLoader.jsx';
+import { Button } from './components/Button.jsx';
+import { AccountDialog } from './components/AccountDialog.jsx';
+import { api } from './lib/api.js';
 
 const LinkStats = lazy(() => import('./pages/LinkStats.jsx').then(m => ({ default: m.LinkStats })));
 
@@ -35,11 +38,82 @@ const NavLink = ({ active, onClick, icon, children, tabIndex = 0 }) => (
 export const App = () => {
   const [activeTab, setActiveTab] = useState('home');
   const [selectedSlug, setSelectedSlug] = useState(null);
+  const [sessionState, setSessionState] = useState('checking');
+  const [session, setSession] = useState({ isGuest: true, username: null });
+  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const initializeSession = async () => {
+      try {
+        await api.initializeSecurity();
+        await api.ensureSession();
+        const currentSession = await api.getSession();
+        if (active) {
+          setSession(currentSession);
+          setSessionState('ready');
+        }
+      } catch {
+        if (active) setSessionState('error');
+      }
+    };
+
+    const handleUnauthorized = () => setSessionState('error');
+    window.addEventListener('linkpulse:unauthorized', handleUnauthorized);
+    initializeSession();
+
+    return () => {
+      active = false;
+      window.removeEventListener('linkpulse:unauthorized', handleUnauthorized);
+    };
+  }, []);
 
   const handleSelectStats = (slug) => {
     setSelectedSlug(slug);
     setActiveTab('stats');
   };
+
+  const handleAccountAuthenticated = async () => {
+    const currentSession = await api.getSession();
+    setSession(currentSession);
+    setActiveTab('home');
+    setSelectedSlug(null);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+      const currentSession = await api.getSession();
+      setSession(currentSession);
+      setActiveTab('home');
+      setSelectedSlug(null);
+    } catch {
+      setSessionState('error');
+    }
+  };
+
+  if (sessionState === 'checking') {
+    return (
+      <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <PulseLoader label="Preparando seu espaço..." />
+      </main>
+    );
+  }
+
+  if (sessionState === 'error') {
+    return (
+      <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 'var(--space-6)' }}>
+        <div style={{ maxWidth: 420, textAlign: 'center', display: 'grid', gap: 'var(--space-4)' }}>
+          <Logo />
+          <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>
+            Não foi possível iniciar sua sessão anônima. Verifique se o servidor está disponível.
+          </p>
+          <Button onClick={() => window.location.reload()}>Tentar novamente</Button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -86,6 +160,35 @@ export const App = () => {
                 /{selectedSlug}
               </NavLink>
             )}
+
+            <div className="account-menu">
+              {session.isGuest ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<UserRound size={15} />}
+                  onClick={() => setAccountDialogOpen(true)}
+                >
+                  Entrar
+                </Button>
+              ) : (
+                <>
+                  <span className="account-menu__username" title={session.username}>
+                    {session.username}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<LogOut size={15} />}
+                    onClick={handleLogout}
+                    title="Sair da conta e continuar como visitante"
+                  >
+                    Sair
+                  </Button>
+                </>
+              )}
+            </div>
+
           </nav>
         </div>
       </header>
@@ -124,6 +227,14 @@ export const App = () => {
       >
         LinkPulse · Encurtador de Links
       </footer>
+
+      {accountDialogOpen && (
+        <AccountDialog
+          open
+          onClose={() => setAccountDialogOpen(false)}
+          onAuthenticated={handleAccountAuthenticated}
+        />
+      )}
     </div>
   );
 };

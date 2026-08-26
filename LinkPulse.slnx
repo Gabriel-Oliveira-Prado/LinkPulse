@@ -1,10 +1,5 @@
 <Solution>
-  <Project Path="frontend/frontend.esproj">
-    <BuildDependency Project="LinkPulse.AppHost/LinkPulse.AppHost.csproj" />
-    <BuildDependency Project="LinkPulse.Server/LinkPulse.Server.csproj" />
-    <Build />
-    <Deploy />
-  </Project>
+  <Project Path="frontend/frontend.esproj" />
   <Project Path="LinkPulse.AppHost/LinkPulse.AppHost.csproj" />
   <Project Path="LinkPulse.Server/LinkPulse.Server.csproj" />
   <Project Path="LinkPulse.Tests/LinkPulse.Tests.csproj" />

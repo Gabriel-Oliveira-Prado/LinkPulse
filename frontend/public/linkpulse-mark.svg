@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>LinkPulse</title>
+  <g fill="none" stroke="#1E3A5F" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M12 10V52H31" />
+    <path d="M29 52V12H40.5C49.5 12 55 17.2 55 26C55 34.8 49.5 40 40.5 40H29" />
+  </g>
+</svg>

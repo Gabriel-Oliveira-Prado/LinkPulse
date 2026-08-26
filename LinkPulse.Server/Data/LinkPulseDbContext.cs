@@ -12,6 +12,7 @@ public class LinkPulseDbContext : DbContext
 
     public DbSet<Link> Links => Set<Link>();
     public DbSet<Click> Clicks => Set<Click>();
+    public DbSet<Account> Accounts => Set<Account>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,6 +34,8 @@ public class LinkPulseDbContext : DbContext
         modelBuilder.Entity<Link>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.OwnerId).IsRequired().HasMaxLength(64);
+            entity.HasIndex(e => new { e.OwnerId, e.CreatedAt });
             entity.Property(e => e.Slug).IsRequired().HasMaxLength(20);
             entity.HasIndex(e => e.Slug).IsUnique();
 
@@ -54,6 +57,18 @@ public class LinkPulseDbContext : DbContext
             entity.Property(e => e.DeviceType).HasMaxLength(50);
 
             entity.HasIndex(e => new { e.LinkId, e.Timestamp });
+        });
+
+        modelBuilder.Entity<Account>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.OwnerId).IsRequired().HasMaxLength(64);
+            entity.HasIndex(e => e.OwnerId).IsUnique();
+            entity.Property(e => e.Username).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.NormalizedUsername).IsRequired().HasMaxLength(50);
+            entity.HasIndex(e => e.NormalizedUsername).IsUnique();
+            entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(512);
+            entity.Property(e => e.CreatedAt).IsRequired();
         });
     }
 }

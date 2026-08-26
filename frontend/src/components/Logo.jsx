@@ -1,39 +1,22 @@
 import React from 'react';
 
-/**
- * Marca do produto: um traço de pulso desenhado à mão + o nome em serifada.
- */
+/** Marca do produto. O símbolo referencia o mesmo SVG usado no favicon. */
 export const Logo = ({ size = 'md' }) => {
-  const fontSize = size === 'sm' ? '1.05rem' : '1.3rem';
-  const traceHeight = size === 'sm' ? 16 : 20;
+  const compact = size === 'sm';
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-      <svg
-        width={traceHeight * 2.2}
-        height={traceHeight}
-        viewBox="0 0 48 20"
-        fill="none"
+    <div className="brand-logo">
+      <img
+        src="/linkpulse-mark.svg"
+        width={compact ? 27 : 35}
+        height={compact ? 27 : 35}
+        alt=""
         aria-hidden="true"
-      >
-        <path
-          d="M0 10 H12 L16 2 L22 18 L26 10 H36"
-          stroke="var(--color-accent)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="36" cy="10" r="3" fill="var(--color-accent)" />
-      </svg>
+        className="brand-logo__mark"
+      />
       <span
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontStyle: 'italic',
-          fontWeight: 600,
-          fontSize,
-          color: 'var(--color-text-primary)',
-          letterSpacing: '-0.01em'
-        }}
+        className="brand-logo__wordmark"
+        style={{ fontSize: compact ? '1.02rem' : '1.28rem' }}
       >
         LinkPulse
       </span>

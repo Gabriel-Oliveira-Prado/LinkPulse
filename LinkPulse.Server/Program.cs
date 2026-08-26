@@ -2,10 +2,13 @@ using FluentValidation;
 using LinkPulse.Server.Data;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Endpoints;
-using LinkPulse.Server.Middleware;
+using LinkPulse.Server.Infrastructure;
 using LinkPulse.Server.Models;
 using LinkPulse.Server.OpenApi;
+using LinkPulse.Server.Security;
 using LinkPulse.Server.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
 
@@ -13,16 +16,16 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Configuração do Aspire e Redis
 builder.AddServiceDefaults();
-builder.AddRedisClient("cache", settings =>
+if (!builder.Environment.IsEnvironment("Testing"))
 {
-    settings.DisableHealthChecks = true;
-});
+    builder.AddRedisClient("cache");
+}
 
-// Configuração do banco de dados (Sqlite para dev/prod, InMemory para ambiente de testes)
+// SQLite em todos os ambientes; os testes substituem a conexão por SQLite em memória.
 if (builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddDbContext<LinkPulseDbContext>(options =>
-        options.UseInMemoryDatabase("LinkPulse_Test_Db"));
+        options.UseSqlite("Data Source=:memory:"));
 }
 else
 {
@@ -30,16 +33,24 @@ else
         options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=linkpulse.db"));
 }
 
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<LinkPulseDbContext>("database", tags: ["ready"]);
+
 // Registro assíncrono de cliques via Channel<T> e BackgroundService
 builder.Services.AddSingleton<ClickQueue>();
 builder.Services.AddHostedService<ClickProcessorBackgroundService>();
+builder.Services.AddSingleton<LinkCache>();
 
-// Autenticação via API Key e documentação OpenAPI / Swagger
-builder.Services.AddApiKeyAuthentication(builder.Configuration);
+// Sessão anônima automática, protegida e validada exclusivamente no servidor.
+builder.Services.AddAnonymousSessionSecurity(builder.Environment);
+builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
+
+// Documentação OpenAPI / Swagger
 builder.Services.AddOpenApiDocumentation(builder.Configuration);
 
 // Validação de DTOs de entrada via FluentValidation
 builder.Services.AddValidatorsFromAssemblyContaining<CreateLinkRequestValidator>();
+builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 // CORS restrito à origem do frontend
@@ -47,26 +58,68 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendCorsPolicy", policy =>
     {
-        var configuredOrigins = builder.Configuration["AllowedFrontendOrigins"]?.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var configuredOrigins = builder.Configuration["AllowedFrontendOrigins"]?.Split(
+            ',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (configuredOrigins is { Length: > 0 })
         {
+            if ((builder.Environment.IsProduction() || builder.Environment.IsStaging()) &&
+                configuredOrigins.Any(IsLoopbackOrigin))
+            {
+                throw new InvalidOperationException("AllowedFrontendOrigins não pode usar localhost em ambientes publicados.");
+            }
+
             policy.WithOrigins(configuredOrigins)
                   .AllowAnyHeader()
-                  .AllowAnyMethod();
+                  .AllowAnyMethod()
+                  .AllowCredentials();
         }
         else
         {
+            if (!builder.Environment.IsDevelopment())
+                throw new InvalidOperationException("AllowedFrontendOrigins deve ser configurado em ambientes publicados.");
+
             policy.SetIsOriginAllowed(_ => true)
-                  .AllowAnyHeader()
-                  .AllowAnyMethod();
+                .AllowAnyHeader()
+                .AllowAnyMethod();
         }
     });
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = true;
 });
 
 // Rate limiting nativo (com limite generoso de 1000 req/min em Development para facilitar testes)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("SessionPolicy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsDevelopment() ? 30 : 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("AccountPolicy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsDevelopment() ? 30 : 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
     options.AddPolicy("LinkCreationPolicy", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
@@ -90,11 +143,13 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseCors("FrontendCorsPolicy");
 app.UseExceptionHandler();
 
-if (!app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
 {
+    app.UseHsts();
     app.UseHttpsRedirection();
 }
 
@@ -104,13 +159,15 @@ app.UseSecurityHeaders(policies => policies
     .AddReferrerPolicyStrictOriginWhenCrossOrigin());
 
 app.UseOpenApiDocumentation();
-app.UseApiKeyAuthentication();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
 
 if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
-    db.Database.Migrate();
+    db.Database.Migrate(); //Cria o banco de dados local. e depois surge o arquivo linkpulse-dev.db dentro da pasta LinkPulse.Server.
 
     app.UseRateLimiter();
 }
@@ -140,8 +197,12 @@ app.UseStatusCodePages(async statusCodeContext =>
 
 app.MapDefaultEndpoints();
 app.MapLinkEndpoints();
+app.MapAuthEndpoints();
 app.MapLinkEndpointsV1();
 
 app.UseFileServer();
 
 app.Run();
+
+static bool IsLoopbackOrigin(string origin) =>
+    Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback;

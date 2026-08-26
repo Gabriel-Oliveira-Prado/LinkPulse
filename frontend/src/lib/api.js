@@ -1,5 +1,7 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const API_ROOT = `${API_BASE_URL}/api/v1`;
 const DEFAULT_TIMEOUT_MS = 10000;
+let csrfToken = null;
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
   const controller = new AbortController();
@@ -7,21 +9,22 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_M
 
   try {
     const response = await fetch(url, {
+      credentials: 'include',
       ...options,
       signal: controller.signal
     });
     return response;
   } catch (error) {
     if (error.name === 'AbortError') {
-      throw new Error('A requisição excedeu o tempo limite (timeout).');
+      throw new Error('A requisição excedeu o tempo limite (timeout).', { cause: error });
     }
-    throw new Error(error.message || 'Falha de conexão com o servidor.');
+    throw new Error(error.message || 'Falha de conexão com o servidor.', { cause: error });
   } finally {
     clearTimeout(timeoutId);
   }
 }
 
-async function handleResponse(response) {
+async function handleResponse(response, notifyUnauthorized = true) {
   if (!response.ok) {
     let errorMessage = `Erro HTTP ${response.status}`;
     try {
@@ -39,7 +42,12 @@ async function handleResponse(response) {
     } catch {
       // Ignora falha de parse JSON do corpo de erro
     }
-    throw new Error(errorMessage);
+    const error = new Error(errorMessage);
+    error.status = response.status;
+    if (response.status === 401 && notifyUnauthorized) {
+      window.dispatchEvent(new CustomEvent('linkpulse:unauthorized'));
+    }
+    throw error;
   }
 
   if (response.status === 204 || response.headers.get('content-length') === '0') {
@@ -49,68 +57,120 @@ async function handleResponse(response) {
   return response.json();
 }
 
+async function refreshCsrfToken() {
+  const response = await fetchWithTimeout(`${API_ROOT}/auth/csrf`);
+  const data = await handleResponse(response);
+  csrfToken = data.token;
+  return csrfToken;
+}
+
+async function securityHeaders(headers = {}) {
+  const token = csrfToken || await refreshCsrfToken();
+  return { ...headers, 'X-CSRF-TOKEN': token };
+}
+
 // Cliente centralizado de API com tratamento de erros, timeout e service discovery
 export const api = {
-  async createLink(payload) {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/api/links`, {
+  async initializeSecurity() {
+    await refreshCsrfToken();
+  },
+
+  async getSession() {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/session`);
+    return handleResponse(response);
+  },
+
+  async ensureSession() {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/session`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await securityHeaders()
+    });
+    await handleResponse(response);
+    // A identidade mudou; o token antiforgery precisa acompanhar a nova sessão.
+    await refreshCsrfToken();
+  },
+
+  async register(username, password) {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/register`, {
+      method: 'POST',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ username, password })
+    });
+    const result = await handleResponse(response, false);
+    await refreshCsrfToken();
+    return result;
+  },
+
+  async login(username, password) {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/login`, {
+      method: 'POST',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ username, password })
+    });
+    const result = await handleResponse(response, false);
+    await refreshCsrfToken();
+    return result;
+  },
+
+  async logout() {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/logout`, {
+      method: 'POST',
+      headers: await securityHeaders()
+    });
+    const result = await handleResponse(response);
+    await refreshCsrfToken();
+    return result;
+  },
+
+  async createLink(payload) {
+    const response = await fetchWithTimeout(`${API_ROOT}/links`, {
+      method: 'POST',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload)
     });
     return handleResponse(response);
   },
 
   async getLinks(page = 1, pageSize = 10) {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/api/links?page=${page}&pageSize=${pageSize}`);
+    const response = await fetchWithTimeout(`${API_ROOT}/links?page=${page}&pageSize=${pageSize}`);
     return handleResponse(response);
   },
 
   async getLinkStats(slug) {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/api/links/${slug}/stats`);
+    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/stats`);
     return handleResponse(response);
   },
 
   async toggleLink(slug) {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/api/links/${slug}/toggle`, {
-      method: 'PATCH'
+    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/toggle`, {
+      method: 'PATCH',
+      headers: await securityHeaders()
     });
     return handleResponse(response);
   },
 
   async updateLinkExpiration(slug, expiresAt) {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/api/links/${slug}/expiration`, {
+    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/expiration`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ expiresAt })
     });
     return handleResponse(response);
   },
 
   async deleteLink(slug) {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/api/links/${slug}`, {
-      method: 'DELETE'
+    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}`, {
+      method: 'DELETE',
+      headers: await securityHeaders()
     });
-    if (!response.ok) {
-      let msg = `Falha ao excluir link (${response.status})`;
-      try {
-        const err = await response.json();
-        if (err.detail) msg = err.detail;
-      } catch { }
-      throw new Error(msg);
-    }
+    return handleResponse(response);
   },
 
   async clearAllLinks() {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/api/links/clear-all?confirm=true`, {
-      method: 'DELETE'
+    const response = await fetchWithTimeout(`${API_ROOT}/links/clear-all?confirm=true`, {
+      method: 'DELETE',
+      headers: await securityHeaders()
     });
-    if (!response.ok) {
-      let msg = `Falha ao limpar histórico (${response.status})`;
-      try {
-        const err = await response.json();
-        if (err.detail) msg = err.detail;
-      } catch { }
-      throw new Error(msg);
-    }
+    return handleResponse(response);
   }
 };

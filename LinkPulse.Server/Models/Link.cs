@@ -3,6 +3,7 @@ namespace LinkPulse.Server.Models;
 public class Link
 {
     public Guid Id { get; set; }
+    public required string OwnerId { get; set; }
     public required string Slug { get; set; }
     public required string OriginalUrl { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
