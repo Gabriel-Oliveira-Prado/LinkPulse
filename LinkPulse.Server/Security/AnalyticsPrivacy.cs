@@ -12,10 +12,7 @@ public static class AnalyticsPrivacy
         return !HasEnabledSignal(headers, "Sec-GPC") && !HasEnabledSignal(headers, "DNT");
     }
 
-    /// <summary>
-    /// Mantém somente a origem do referenciador. Caminho, query string,
-    /// fragmento e credenciais nunca são persistidos.
-    /// </summary>
+    /* Mantém somente a origem do referenciador, sem caminho, consulta ou credenciais. */
     public static string? MinimizeReferrer(string value)
     {
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||

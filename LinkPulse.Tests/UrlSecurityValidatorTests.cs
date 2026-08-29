@@ -55,7 +55,7 @@ public class UrlSecurityValidatorTests
     [InlineData("http://10.0.0.1")]
     [InlineData("http://192.168.1.100")]
     [InlineData("http://172.16.0.5")]
-    [InlineData("http://169.254.169.254")] // AWS metadata IP
+    [InlineData("http://169.254.169.254")] /* Endpoint de metadados da AWS. */
     [InlineData("http://0.0.0.0")]
     public void ValidateUrl_RejectsPrivateAndLoopbackIPs(string input)
     {
@@ -79,9 +79,9 @@ public class UrlSecurityValidatorTests
     [InlineData("my-slug_123", true)]
     [InlineData("custom-url", true)]
     [InlineData("abc", true)]
-    [InlineData("ab", false)] // < 3 chars
-    [InlineData("invalid slug!", false)] // invalid chars
-    [InlineData("slug_with_too_many_characters_exceeding_twenty", false)] // > 20 chars
+    [InlineData("ab", false)]
+    [InlineData("invalid slug!", false)]
+    [InlineData("slug_with_too_many_characters_exceeding_twenty", false)]
     public void IsValidSlug_ValidatesCustomSlugFormat(string slug, bool expected)
     {
         var result = UrlSecurityValidator.IsValidSlug(slug);

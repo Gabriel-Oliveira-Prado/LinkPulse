@@ -28,7 +28,7 @@ export default [
       ...reactHooks.configs.recommended.rules,
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^React$' }],
       'no-empty': ['warn', { allowEmptyCatch: true }],
-      // Estes efeitos iniciam carregamentos remotos; o estado de loading não é estado derivado.
+      /* Esses efeitos iniciam requisições; loading não é estado derivado. */
       'react-hooks/set-state-in-effect': 'off',
       'react-refresh/only-export-components': [
         'warn',

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace LinkPulse.Server.Services;
 
-// Validador de segurança de URL para prevenção contra SSRF e IPs privados
+/* Valida destinos contra SSRF, loopback e redes privadas. */
 public static partial class UrlSecurityValidator
 {
     [GeneratedRegex(@"^[a-zA-Z0-9_-]{3,20}$")]
@@ -70,7 +70,7 @@ public static partial class UrlSecurityValidator
             }
             catch
             {
-                // Ignora falhas de DNS externas para domínios válidos não resolvidos localmente
+                /* Falha de DNS local não invalida um domínio público bem-formado. */
             }
         }
 

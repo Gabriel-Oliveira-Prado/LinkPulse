@@ -133,7 +133,7 @@ public static class LinkEndpoints
             LinkId = linkId,
             Timestamp = DateTimeOffset.UtcNow,
             Referrer = AnalyticsPrivacy.MinimizeReferrer(httpContext.Request.Headers.Referer.ToString()),
-            // O valor bruto é usado apenas em memória para classificar e nunca é persistido.
+            /* O valor bruto é usado somente para classificação em memória. */
             UserAgent = null,
             DeviceType = DeviceDetector.DetectDeviceType(userAgent),
             AccessSource = string.Equals(

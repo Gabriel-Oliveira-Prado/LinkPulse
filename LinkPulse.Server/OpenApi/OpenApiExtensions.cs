@@ -2,14 +2,6 @@ using Microsoft.OpenApi.Models;
 
 namespace LinkPulse.Server.OpenApi;
 
-/// <summary>
-/// Configura o Swagger / OpenAPI com:
-/// - Documento versionado (v1)
-/// - Informações de contato e licença
-/// - Servers para cada ambiente (dev, staging, prod)
-/// 
-/// Acesse em desenvolvimento: http://localhost:{porta}/swagger
-/// </summary>
 public static class OpenApiExtensions
 {
     public static IServiceCollection AddOpenApiDocumentation(
@@ -20,7 +12,6 @@ public static class OpenApiExtensions
 
         services.AddSwaggerGen(options =>
         {
-            // ── Informações do documento ──────────────────────────────────────
             options.SwaggerDoc("v1", new OpenApiInfo
             {
                 Title = "LinkPulse API",
@@ -48,8 +39,6 @@ public static class OpenApiExtensions
                 }
             });
 
-            // ── Servers por ambiente ──────────────────────────────────────────
-            // Em produção, preencha via appsettings.{Environment}.json ou env vars.
             var baseUrl = configuration["OpenApi:BaseUrl"];
             if (!string.IsNullOrWhiteSpace(baseUrl))
             {
@@ -62,7 +51,6 @@ public static class OpenApiExtensions
 
     public static WebApplication UseOpenApiDocumentation(this WebApplication app)
     {
-        // Expõe o Swagger UI apenas em Development e Staging
         if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
         {
             app.UseSwagger();
@@ -71,8 +59,6 @@ public static class OpenApiExtensions
                 ui.SwaggerEndpoint("/swagger/v1/swagger.json", "LinkPulse API v1");
                 ui.RoutePrefix = "swagger";
                 ui.DocumentTitle = "LinkPulse — API Docs";
-
-                // Tema escuro para combinar com o visual do projeto
                 ui.InjectStylesheet("/swagger-ui/custom.css");
             });
         }

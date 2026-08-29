@@ -2,10 +2,7 @@ using Microsoft.AspNetCore.Diagnostics;
 
 namespace LinkPulse.Server.Security;
 
-/// <summary>
-/// Rejeita tentativas de acessar artefatos internos e limita corpos de requisição
-/// antes que o roteamento, arquivos estáticos ou desserializadores sejam executados.
-/// </summary>
+/* Bloqueia caminhos sensíveis e corpos grandes antes do roteamento. */
 public sealed class RequestHardeningMiddleware(RequestDelegate next)
 {
     public const long MaximumRequestBodySize = 64 * 1024;
@@ -65,7 +62,7 @@ public sealed class RequestHardeningMiddleware(RequestDelegate next)
         string decoded = rawPath;
         try
         {
-            // Duas passagens também cobrem tentativas de dupla codificação.
+            /* Duas passagens cobrem tentativas de dupla codificação. */
             for (int index = 0; index < 2; index++)
             {
                 string next = Uri.UnescapeDataString(decoded);

@@ -4,10 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace LinkPulse.Server.Security;
 
-/// <summary>
-/// Define o proprietário da requisição na sessão PostgreSQL. As policies RLS usam
-/// esse valor como defesa adicional nas rotas administrativas de links.
-/// </summary>
+/* Define na sessão PostgreSQL o proprietário usado pelas policies RLS. */
 public sealed class PostgresRlsConnectionInterceptor(IHttpContextAccessor httpContextAccessor)
     : DbConnectionInterceptor
 {

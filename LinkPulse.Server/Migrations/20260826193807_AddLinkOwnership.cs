@@ -4,10 +4,8 @@
 
 namespace LinkPulse.Server.Migrations
 {
-    /// <inheritdoc />
     public partial class AddLinkOwnership : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<string>(
@@ -24,7 +22,6 @@ namespace LinkPulse.Server.Migrations
                 columns: new[] { "OwnerId", "CreatedAt" });
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropIndex(

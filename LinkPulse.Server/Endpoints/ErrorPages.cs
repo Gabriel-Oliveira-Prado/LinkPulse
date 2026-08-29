@@ -2,12 +2,7 @@ using System.Net;
 
 namespace LinkPulse.Server.Endpoints;
 
-/// <summary>
-/// Páginas de erro HTML server-rendered, usadas quando alguém acessa um link
-/// curto inválido/expirado ou qualquer rota que não existe. Ficam fora do
-/// bundle React de propósito: precisam responder mesmo que o front nunca
-/// tenha carregado (é exatamente o cenário de um link quebrado compartilhado).
-/// </summary>
+/* Estas páginas ficam fora do bundle React para responder mesmo quando o frontend não carrega. */
 public static class ErrorPages
 {
     private const string BaseStyles = """

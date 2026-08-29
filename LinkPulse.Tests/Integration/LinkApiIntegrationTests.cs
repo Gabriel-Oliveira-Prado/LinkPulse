@@ -11,9 +11,6 @@ using Xunit;
 
 namespace LinkPulse.Tests.Integration;
 
-/// <summary>
-/// Testes de integração da API LinkPulse usando WebApplicationFactory.
-/// </summary>
 [Trait("Category", "Integration")]
 public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyncLifetime
 {
@@ -896,7 +893,7 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         var response = await client.PostAsync("/api/v1/auth/session", null);
         response.EnsureSuccessStatusCode();
 
-        // O token CSRF deve ser renovado após a identidade da sessão mudar.
+        /* O token CSRF deve acompanhar a nova identidade da sessão. */
         await SetCsrfHeaderAsync(client);
     }
 

@@ -1,6 +1,5 @@
 import React from 'react';
 
-/** Marca do produto. O símbolo referencia o mesmo SVG usado no favicon. */
 export const Logo = ({ size = 'md' }) => {
   const compact = size === 'sm';
 

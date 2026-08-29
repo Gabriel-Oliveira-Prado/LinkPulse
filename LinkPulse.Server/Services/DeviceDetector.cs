@@ -1,6 +1,5 @@
 namespace LinkPulse.Server.Services;
 
-// Identifica o tipo de dispositivo (Mobile, Desktop, Tablet, Bot) a partir do UserAgent
 public static class DeviceDetector
 {
     public static string DetectDeviceType(string? userAgent)

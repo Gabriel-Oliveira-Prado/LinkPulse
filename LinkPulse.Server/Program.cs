@@ -18,7 +18,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = RequestHardeningMiddleware.MaximumRequestBodySize);
 
-// Configuração do Aspire e Redis
 builder.AddServiceDefaults();
 if (!builder.Environment.IsEnvironment("Testing"))
 {
@@ -30,7 +29,7 @@ bool usePostgres = databaseProvider.Equals("PostgreSQL", StringComparison.Ordina
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<PostgresRlsConnectionInterceptor>();
 
-// SQLite continua disponível para execução isolada; o AppHost usa PostgreSQL com RLS.
+/* O modo standalone usa SQLite; o AppHost usa PostgreSQL com RLS. */
 if (builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddDbContext<LinkPulseDbContext>(options =>
@@ -58,7 +57,6 @@ else
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<LinkPulseDbContext>("database", tags: ["ready"]);
 
-// Registro assíncrono de cliques via Channel<T> e BackgroundService
 builder.Services.AddSingleton<ClickQueue>();
 builder.Services.AddHostedService<ClickProcessorBackgroundService>();
 if (!builder.Environment.IsEnvironment("Testing"))
@@ -70,7 +68,6 @@ if (!builder.Environment.IsEnvironment("Testing") && !usePostgres &&
     builder.Services.AddHostedService<SqliteBackupService>();
 }
 
-// Sessão anônima automática, protegida e validada exclusivamente no servidor.
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("LinkPulse");
 string? dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
@@ -95,15 +92,12 @@ builder.Services.AddAnonymousSessionSecurity(builder.Environment);
 builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddSingleton<AccountCredentialTimingService>();
 
-// Documentação OpenAPI / Swagger
 builder.Services.AddOpenApiDocumentation(builder.Configuration);
 
-// Validação de DTOs de entrada via FluentValidation
 builder.Services.AddValidatorsFromAssemblyContaining<CreateLinkRequestValidator>();
 builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-// CORS restrito à origem do frontend
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendCorsPolicy", policy =>
@@ -146,7 +140,6 @@ builder.Services.AddHsts(options =>
     options.IncludeSubDomains = true;
 });
 
-// Rate limiting nativo (com limite generoso de 1000 req/min em Development para facilitar testes)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

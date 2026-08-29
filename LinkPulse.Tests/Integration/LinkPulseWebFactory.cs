@@ -10,9 +10,6 @@ using Microsoft.Extensions.Logging;
 
 namespace LinkPulse.Tests.Integration;
 
-/// <summary>
-/// Factory de testes de integração para o LinkPulse.Server.
-/// </summary>
 public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
 {
     private readonly string _connectionString =
@@ -33,7 +30,7 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices(services =>
         {
-            // SQLite em memória mantém as traduções, constraints e cascades do provider real.
+            /* SQLite em memória preserva traduções, constraints e cascatas nos testes. */
             services.RemoveAll<DbContextOptions<LinkPulseDbContext>>();
             services.RemoveAll<DbContextOptions>();
             services.RemoveAll<LinkPulseDbContext>();
@@ -41,7 +38,6 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
             services.AddDbContext<LinkPulseDbContext>(options =>
                 options.UseSqlite(_connectionString));
 
-            // Remove Redis para permitir fallback nos endpoints
             services.RemoveAll(typeof(StackExchange.Redis.IConnectionMultiplexer));
 
         });

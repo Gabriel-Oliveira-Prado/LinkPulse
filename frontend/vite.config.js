@@ -35,8 +35,7 @@ export function isSensitiveRequest(rawUrl = '/') {
     return true;
   }
 
-  // O modo de desenvolvimento do Vite precisa servir os pacotes otimizados e
-  // o próprio cliente. Somente esses dois prefixos de node_modules são liberados.
+  /* Apenas os pacotes otimizados e o cliente interno do Vite podem sair de node_modules. */
   const normalizedPath = pathname.toLowerCase();
   if (normalizedPath.startsWith('/node_modules/.vite/') ||
       normalizedPath.startsWith('/node_modules/vite/dist/client/')) {

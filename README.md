@@ -279,18 +279,24 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 
 ### `POST /api/v1/links`
 
+**Requisição**
+
 ```json
-// Request
 {
   "originalUrl": "https://www.example.com/pagina-muito-longa",
-  "customSlug": "meu-link",            // opcional
-  "expiresAt": "2027-12-31T23:59:59Z", // opcional
-  "folder": "Campanhas",               // opcional
-  "tags": ["social", "lançamento"],    // opcional, até 8
-  "customDomain": "go.exemplo.com"      // opcional e autorizado no servidor
+  "customSlug": "meu-link",
+  "expiresAt": "2027-12-31T23:59:59Z",
+  "folder": "Campanhas",
+  "tags": ["social", "lançamento"],
+  "customDomain": "go.exemplo.com"
 }
+```
 
-// 201 Created
+`customSlug`, `expiresAt`, `folder`, `tags` e `customDomain` são opcionais. São aceitas até oito tags, e o domínio personalizado precisa estar autorizado no servidor.
+
+**Resposta `201 Created`**
+
+```json
 {
   "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
   "slug": "meu-link",
@@ -315,12 +321,15 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 
 ### `GET /api/v1/links`
 
-```
+```http
 GET /api/v1/links?page=1&pageSize=10&search=promo&status=active&folder=Campanhas&tag=social
+```
 
-// 200 OK
+**Resposta `200 OK`**
+
+```json
 {
-  "items": [ ... ],
+  "items": [],
   "totalCount": 37,
   "page": 1,
   "pageSize": 10,
@@ -334,8 +343,9 @@ GET /api/v1/links?page=1&pageSize=10&search=promo&status=active&folder=Campanhas
 
 ### `GET /api/v1/links/{slug}/stats`
 
+**Resposta `200 OK`**
+
 ```json
-// 200 OK
 {
   "slug": "meu-link",
   "originalUrl": "https://www.example.com/pagina-muito-longa",

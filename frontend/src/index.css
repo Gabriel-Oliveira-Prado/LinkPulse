@@ -1,5 +1,4 @@
 :root {
-  /* Paleta — claro, corporativo/sério (navy + cinza-azulado), com um teal de apoio para dados */
   --color-bg: #F0F2F5;
   --color-surface: #FFFFFF;
   --color-surface-hover: #E7EAEE;
@@ -11,7 +10,6 @@
   --color-teal: #3E7C82;
   --color-teal-bg: rgba(62, 124, 130, 0.1);
 
-  /* Cores derivadas */
   --color-text-primary: #1A2333;
   --color-text-secondary: #5B6472;
   --color-text-muted: #8B93A1;
@@ -24,7 +22,6 @@
   --color-success-bg: #E7F2EB;
   --color-success-border: #C7DFCE;
 
-  /* Escala de espaçamento fixa (4/8/12/16/24/32/48px) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -33,14 +30,11 @@
   --space-8: 32px;
   --space-12: 48px;
 
-  /* Raio de borda consistente em todos os elementos */
   --radius-main: 8px;
 
-  /* Sombra única, neutra e discreta — sem glow colorido em lugar nenhum */
   --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.07);
   --shadow-raised: 0 4px 16px rgba(16, 24, 40, 0.09);
 
-  /* Tipografia — serif com caráter só na marca/eyebrows, o resto é utilitário */
   --font-display: Georgia, 'Times New Roman', serif;
   --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
@@ -69,8 +63,6 @@ h3 {
   padding: 0;
 }
 
-/* Padrão de fundo tipo "papel de engenharia" — grade fina, muito sutil, remete a
-   traçado/roteamento sem parecer decoração genérica de IA */
 body {
   min-height: 100vh;
   background-color: var(--color-bg);

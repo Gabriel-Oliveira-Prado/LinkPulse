@@ -5,10 +5,7 @@ using System.Threading.Channels;
 
 namespace LinkPulse.Server.Services;
 
-/// <summary>
-/// Persiste eventos antes de sinalizar o processador. O canal é apenas um aviso;
-/// a fonte de verdade é a tabela PendingClicks.
-/// </summary>
+/* PendingClicks é a fonte durável; o canal apenas sinaliza o processador. */
 public sealed class ClickQueue(ILogger<ClickQueue> logger)
 {
     private readonly Channel<byte> _signal = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
@@ -73,7 +70,7 @@ public sealed class ClickProcessorBackgroundService(
                 }
                 catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
                 {
-                    // A consulta periódica recupera eventos após reinícios e falhas transitórias.
+                    /* O polling recupera eventos após reinícios e falhas transitórias. */
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

@@ -4,10 +4,8 @@
 
 namespace LinkPulse.Server.Migrations
 {
-    /// <inheritdoc />
     public partial class AddAccountSecurity : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<int>(
@@ -40,7 +38,6 @@ namespace LinkPulse.Server.Migrations
                 defaultValue: "");
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(

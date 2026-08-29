@@ -40,7 +40,7 @@ async function handleResponse(response, notifyUnauthorized = true) {
         }
       }
     } catch {
-      // Ignora falha de parse JSON do corpo de erro
+      /* O corpo de uma resposta de erro pode não ser JSON. */
     }
     const error = new Error(errorMessage);
     error.status = response.status;
@@ -69,7 +69,6 @@ async function securityHeaders(headers = {}) {
   return { ...headers, 'X-CSRF-TOKEN': token };
 }
 
-// Cliente centralizado de API com tratamento de erros, timeout e service discovery
 export const api = {
   async initializeSecurity() {
     await refreshCsrfToken();
@@ -86,7 +85,7 @@ export const api = {
       headers: await securityHeaders()
     });
     await handleResponse(response);
-    // A identidade mudou; o token antiforgery precisa acompanhar a nova sessão.
+    /* O token antiforgery pertence à identidade da sessão atual. */
     await refreshCsrfToken();
   },
 

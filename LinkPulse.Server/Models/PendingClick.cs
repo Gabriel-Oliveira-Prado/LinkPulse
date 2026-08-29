@@ -1,9 +1,6 @@
 namespace LinkPulse.Server.Models;
 
-/// <summary>
-/// Evento persistido antes do redirecionamento e movido para a tabela definitiva
-/// pelo processador em segundo plano.
-/// </summary>
+/* Evento durável aguardando consolidação na tabela de cliques. */
 public class PendingClick
 {
     public Guid Id { get; set; }
