@@ -1,14 +1,30 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
-import { PlusCircle, LayoutDashboard, BarChart2, LogOut, UserRound } from 'lucide-react';
+import { PlusCircle, LayoutDashboard, BarChart2, LogOut, Settings, UserRound } from 'lucide-react';
 import { Home } from './pages/Home.jsx';
 import { Dashboard } from './pages/Dashboard.jsx';
+import { LegalPage } from './pages/LegalPage.jsx';
 import { Logo } from './components/Logo.jsx';
 import { PulseLoader } from './components/PulseLoader.jsx';
 import { Button } from './components/Button.jsx';
 import { AccountDialog } from './components/AccountDialog.jsx';
+import { AccountSettingsDialog } from './components/AccountSettingsDialog.jsx';
 import { api } from './lib/api.js';
 
 const LinkStats = lazy(() => import('./pages/LinkStats.jsx').then(m => ({ default: m.LinkStats })));
+
+const LEGAL_PATHS = {
+  privacy: '/legal/privacidade',
+  terms: '/legal/termos',
+  cookies: '/legal/cookies'
+};
+
+const pageFromPath = () => {
+  const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+  const match = Object.entries(LEGAL_PATHS)
+    .find(([, path]) => currentPath === path);
+
+  return match ? `legal-${match[0]}` : 'home';
+};
 
 const NavLink = ({ active, onClick, icon, children, tabIndex = 0 }) => (
   <button
@@ -36,11 +52,12 @@ const NavLink = ({ active, onClick, icon, children, tabIndex = 0 }) => (
 );
 
 export const App = () => {
-  const [activeTab, setActiveTab] = useState('home');
+  const [activeTab, setActiveTab] = useState(pageFromPath);
   const [selectedSlug, setSelectedSlug] = useState(null);
   const [sessionState, setSessionState] = useState('checking');
   const [session, setSession] = useState({ isGuest: true, username: null });
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -69,7 +86,44 @@ export const App = () => {
     };
   }, []);
 
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveTab(pageFromPath());
+      setSelectedSlug(null);
+      window.scrollTo(0, 0);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const legalTitles = {
+      'legal-privacy': 'Política de Privacidade — LinkPulse',
+      'legal-terms': 'Termos de Uso — LinkPulse',
+      'legal-cookies': 'Política de Cookies — LinkPulse'
+    };
+
+    document.title = legalTitles[activeTab] ?? 'LinkPulse — Encurtador de URL & Analytics';
+  }, [activeTab]);
+
+  const navigateTo = (tab) => {
+    const legalType = tab.startsWith('legal-') ? tab.slice('legal-'.length) : null;
+    const nextPath = legalType ? LEGAL_PATHS[legalType] : '/';
+
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+
+    setActiveTab(tab);
+    if (tab !== 'stats') setSelectedSlug(null);
+    window.scrollTo(0, 0);
+  };
+
   const handleSelectStats = (slug) => {
+    if (window.location.pathname !== '/') {
+      window.history.replaceState({}, '', '/');
+    }
     setSelectedSlug(slug);
     setActiveTab('stats');
   };
@@ -77,8 +131,7 @@ export const App = () => {
   const handleAccountAuthenticated = async () => {
     const currentSession = await api.getSession();
     setSession(currentSession);
-    setActiveTab('home');
-    setSelectedSlug(null);
+    navigateTo('home');
   };
 
   const handleLogout = async () => {
@@ -86,14 +139,15 @@ export const App = () => {
       await api.logout();
       const currentSession = await api.getSession();
       setSession(currentSession);
-      setActiveTab('home');
-      setSelectedSlug(null);
+      navigateTo('home');
     } catch {
       setSessionState('error');
     }
   };
 
-  if (sessionState === 'checking') {
+  const isLegalPage = activeTab.startsWith('legal-');
+
+  if (sessionState === 'checking' && !isLegalPage) {
     return (
       <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
         <PulseLoader label="Preparando seu espaço..." />
@@ -101,7 +155,7 @@ export const App = () => {
     );
   }
 
-  if (sessionState === 'error') {
+  if (sessionState === 'error' && !isLegalPage) {
     return (
       <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 'var(--space-6)' }}>
         <div style={{ maxWidth: 420, textAlign: 'center', display: 'grid', gap: 'var(--space-4)' }}>
@@ -129,17 +183,17 @@ export const App = () => {
         <div className="header-container">
           <button
             type="button"
-            onClick={() => { setActiveTab('home'); setSelectedSlug(null); }}
+            onClick={() => navigateTo('home')}
             tabIndex={1}
             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
           >
             <Logo />
           </button>
 
-          <nav style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', overflowX: 'auto', maxWidth: '100%', WebkitOverflowScrolling: 'touch' }}>
+          <nav className="header-nav">
             <NavLink
               active={activeTab === 'home'}
-              onClick={() => { setActiveTab('home'); setSelectedSlug(null); }}
+              onClick={() => navigateTo('home')}
               icon={<PlusCircle size={16} />}
               tabIndex={2}
             >
@@ -148,7 +202,7 @@ export const App = () => {
 
             <NavLink
               active={activeTab === 'dashboard'}
-              onClick={() => { setActiveTab('dashboard'); setSelectedSlug(null); }}
+              onClick={() => navigateTo('dashboard')}
               icon={<LayoutDashboard size={16} />}
               tabIndex={3}
             >
@@ -173,9 +227,15 @@ export const App = () => {
                 </Button>
               ) : (
                 <>
-                  <span className="account-menu__username" title={session.username}>
-                    {session.username}
-                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<Settings size={15} />}
+                    onClick={() => setAccountSettingsOpen(true)}
+                    title={`Configurações de ${session.username}`}
+                  >
+                    <span className="account-menu__username">{session.username}</span>
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -197,7 +257,7 @@ export const App = () => {
         {activeTab === 'home' && (
           <Home
             onLinkCreated={() => { }}
-            onViewDashboard={() => setActiveTab('dashboard')}
+            onViewDashboard={() => navigateTo('dashboard')}
           />
         )}
 
@@ -209,30 +269,45 @@ export const App = () => {
           <Suspense fallback={<PulseLoader label="Carregando analíticas..." />}>
             <LinkStats
               slug={selectedSlug}
-              onBack={() => setActiveTab('dashboard')}
+              onBack={() => navigateTo('dashboard')}
             />
           </Suspense>
         )}
+
+        {activeTab.startsWith('legal-') && (
+          <LegalPage
+            type={activeTab.slice('legal-'.length)}
+            onBack={() => navigateTo('home')}
+          />
+        )}
       </main>
 
-      <footer
-        style={{
-          borderTop: '1px solid var(--color-border)',
-          padding: 'var(--space-4) var(--space-6)',
-          textAlign: 'center',
-          color: 'var(--color-text-muted)',
-          fontSize: '0.8rem',
-          fontFamily: 'var(--font-mono)'
-        }}
-      >
-        LinkPulse · Encurtador de Links
+      <footer className="site-footer">
+        <span>LinkPulse · Encurtador de Links</span>
+        <nav aria-label="Informações legais">
+          <a href={LEGAL_PATHS.privacy} onClick={(event) => { event.preventDefault(); navigateTo('legal-privacy'); }}>
+            Privacidade
+          </a>
+          <a href={LEGAL_PATHS.terms} onClick={(event) => { event.preventDefault(); navigateTo('legal-terms'); }}>
+            Termos de Uso
+          </a>
+          <a href={LEGAL_PATHS.cookies} onClick={(event) => { event.preventDefault(); navigateTo('legal-cookies'); }}>
+            Cookies
+          </a>
+        </nav>
       </footer>
 
       {accountDialogOpen && (
         <AccountDialog
-          open
           onClose={() => setAccountDialogOpen(false)}
           onAuthenticated={handleAccountAuthenticated}
+        />
+      )}
+      {accountSettingsOpen && !session.isGuest && (
+        <AccountSettingsDialog
+          username={session.username}
+          onClose={() => setAccountSettingsOpen(false)}
+          onSessionChanged={handleAccountAuthenticated}
         />
       )}
     </div>

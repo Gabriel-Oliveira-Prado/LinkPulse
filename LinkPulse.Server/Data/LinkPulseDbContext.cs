@@ -12,6 +12,7 @@ public class LinkPulseDbContext : DbContext
 
     public DbSet<Link> Links => Set<Link>();
     public DbSet<Click> Clicks => Set<Click>();
+    public DbSet<PendingClick> PendingClicks => Set<PendingClick>();
     public DbSet<Account> Accounts => Set<Account>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -20,13 +21,14 @@ public class LinkPulseDbContext : DbContext
 
         var dateTimeOffsetConverter = new DateTimeOffsetToStringConverter();
 
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        if (Database.ProviderName?.Contains("Sqlite", StringComparison.Ordinal) == true)
         {
-            foreach (var property in entityType.GetProperties())
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
             {
-                if (property.ClrType == typeof(DateTimeOffset) || property.ClrType == typeof(DateTimeOffset?))
+                foreach (var property in entityType.GetProperties())
                 {
-                    property.SetValueConverter(dateTimeOffsetConverter);
+                    if (property.ClrType == typeof(DateTimeOffset) || property.ClrType == typeof(DateTimeOffset?))
+                        property.SetValueConverter(dateTimeOffsetConverter);
                 }
             }
         }
@@ -40,6 +42,9 @@ public class LinkPulseDbContext : DbContext
             entity.HasIndex(e => e.Slug).IsUnique();
 
             entity.Property(e => e.OriginalUrl).IsRequired().HasMaxLength(2048);
+            entity.Property(e => e.CustomDomain).HasMaxLength(253);
+            entity.Property(e => e.Folder).HasMaxLength(80);
+            entity.Property(e => e.Tags).IsRequired().HasMaxLength(500);
             entity.Property(e => e.CreatedAt).IsRequired();
             entity.Property(e => e.IsActive).IsRequired();
 
@@ -47,6 +52,9 @@ public class LinkPulseDbContext : DbContext
                   .WithOne(c => c.Link)
                   .HasForeignKey(c => c.LinkId)
                   .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.OwnerId, e.Folder });
+            entity.HasIndex(e => new { e.CustomDomain, e.Slug });
         });
 
         modelBuilder.Entity<Click>(entity =>
@@ -55,8 +63,25 @@ public class LinkPulseDbContext : DbContext
             entity.Property(e => e.Referrer).HasMaxLength(500);
             entity.Property(e => e.UserAgent).HasMaxLength(500);
             entity.Property(e => e.DeviceType).HasMaxLength(50);
+            entity.Property(e => e.AccessSource).IsRequired().HasMaxLength(20).HasDefaultValue("direct");
 
             entity.HasIndex(e => new { e.LinkId, e.Timestamp });
+            entity.HasIndex(e => new { e.LinkId, e.AccessSource });
+        });
+
+        modelBuilder.Entity<PendingClick>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Referrer).HasMaxLength(500);
+            entity.Property(e => e.UserAgent).HasMaxLength(500);
+            entity.Property(e => e.DeviceType).HasMaxLength(50);
+            entity.Property(e => e.AccessSource).IsRequired().HasMaxLength(20).HasDefaultValue("direct");
+            entity.HasIndex(e => e.Timestamp);
+            entity.HasIndex(e => e.LinkId);
+            entity.HasOne(e => e.Link)
+                .WithMany()
+                .HasForeignKey(e => e.LinkId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Account>(entity =>
@@ -68,6 +93,9 @@ public class LinkPulseDbContext : DbContext
             entity.Property(e => e.NormalizedUsername).IsRequired().HasMaxLength(50);
             entity.HasIndex(e => e.NormalizedUsername).IsUnique();
             entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(512);
+            entity.Property(e => e.RecoveryCodeHash).IsRequired().HasMaxLength(512);
+            entity.Property(e => e.SecurityStamp).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.FailedLoginAttempts).IsRequired();
             entity.Property(e => e.CreatedAt).IsRequired();
         });
     }

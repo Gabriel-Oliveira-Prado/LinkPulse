@@ -19,7 +19,7 @@
 
 LinkPulse é um encurtador de links pessoal com um objetivo direto: gerar links curtos e entender o que acontece com eles depois — quantos cliques, quando, de onde e em que dispositivo. Cada número na tela vem de um clique real, registrado de forma assíncrona para não atrasar nenhum redirecionamento.
 
-Não é um tutorial nem um CRUD. A stack foi escolhida por razões técnicas concretas: .NET Aspire para orquestração com zero configuração, Redis com TTL inteligente para redirects abaixo de 5 ms, e uma fila `Channel<T>` que desacopla o redirect da escrita no banco — o usuário nunca espera por I/O de banco de dados.
+Não é um tutorial nem um CRUD. A stack usa .NET Aspire para orquestração, Redis com TTL inteligente e uma caixa de saída durável: cada clique é persistido antes do redirecionamento e consolidado em lote, sem ser perdido em reinícios abruptos.
 
 ---
 
@@ -28,8 +28,10 @@ Não é um tutorial nem um CRUD. A stack foi escolhida por razões técnicas con
 - Encurtamento com **slug automático** (Base62, 7 chars, colisão-safe) ou **slug customizado**
 - **Expiração opcional** por data/hora, com reativação posterior sem perder o histórico
 - **Ativar / desativar** um link sem apagar seus cliques
-- **Analytics por link**: cliques nos últimos 30 dias, top 5 referrers, breakdown por dispositivo (Desktop / Mobile / Tablet / Bot)
-- **Dashboard** com lista paginada, busca por slug ou URL, filtro por status e ações em massa
+- **Analytics por link**: períodos de 7, 30, 90 e 180 dias ou todo o histórico disponível, comparação, canais QR/link e dispositivos
+- **Dashboard** com paginação e filtros server-side, pastas, etiquetas e exportação CSV
+- **QR Code** gerado no navegador para cada link criado
+- **Domínios personalizados** autorizados no servidor por allowlist, após DNS/TLS
 - **Página 404 estilizada** para links inexistentes, inativos ou expirados — resposta HTML em vez de JSON bruto
 - **Uso imediato sem cadastro**: uma sessão visitante é criada automaticamente; contas são opcionais para recuperar links em outros navegadores
 
@@ -41,13 +43,14 @@ Não é um tutorial nem um CRUD. A stack foi escolhida por razões técnicas con
 |---|---|
 | Orquestração | .NET Aspire 13.4 |
 | Backend | ASP.NET Core 10 Minimal API |
-| Banco de dados | SQLite + Entity Framework Core |
+| Banco de dados | PostgreSQL + RLS no AppHost; SQLite como modo standalone |
 | Cache | Redis via StackExchange.Redis (Aspire Service Discovery) |
 | Validação | FluentValidation |
 | Segurança HTTP | NetEscapades.AspNetCore.SecurityHeaders + Rate Limiting nativo |
 | Observabilidade | OpenTelemetry (traces, métricas, health checks) |
 | Frontend | React 19 + Vite 8 |
 | Gráficos | Recharts |
+| QR Code | qrcode.react |
 | Diálogos | SweetAlert2 |
 
 ---
@@ -64,18 +67,18 @@ Não é um tutorial nem um CRUD. A stack foi escolhida por razões técnicas con
     ┌─────────────────┐  ┌────────────┐  ┌─────────┐
     │  React 19       │  │ ASP.NET    │  │  Redis  │
     │  Vite 8         │  │ Core 10    │  │  Cache  │
-    │  :5173          │  │ :5000      │  │  :6379  │
+    │  :5180          │  │ porta      │  │ interno │
     └─────────────────┘  └─────┬──────┘  └─────────┘
                                │
                  ┌─────────────┼──────────────┐
                  ▼             ▼              ▼
            ┌──────────┐  ┌────────┐  ┌──────────────┐
-           │  SQLite  │  │  OTEL  │  │  Background  │
-           │    DB    │  │  Logs  │  │  ClickQueue  │
+           │ Postgres │  │  OTEL  │  │  Background  │
+           │ + RLS    │  │  Logs  │  │ Click Outbox │
            └──────────┘  └────────┘  └──────────────┘
 ```
 
-O Aspire AppHost declara Redis e o servidor como recursos nomeados. O Service Discovery resolve `redis://cache` automaticamente — nenhuma string de conexão hardcoded no código da aplicação.
+O Aspire AppHost declara PostgreSQL com volume persistente, Redis e o servidor como recursos nomeados. As portas do banco, cache e API não são publicadas externamente; somente o frontend local fica em `localhost:5180`.
 
 Em desenvolvimento, o Vite roda separado e usa proxy (`/api`, `/r`) para o `LinkPulse.Server`. Em produção, o build do React é publicado na pasta `wwwroot` do servidor — um único processo serve API e frontend.
 
@@ -98,17 +101,17 @@ GET /r/{slug}
 └────────────┘  │                                      │
                 ▼                                      ▼
       ┌──────────────────┐               ┌─────────────────────┐
-      │  Grava no Redis  │               │   Channel<Click>    │
-      │  TTL inteligente │               │   (fire-and-forget) │
+      │  Grava no Redis  │               │  PendingClicks no   │
+      │  TTL inteligente │               │  banco (durável)    │
       └──────────────────┘               └──────────┬──────────┘
                                                     │ background
       ┌──────────────────┐               ┌──────────▼──────────┐
       │   302 Redirect   │               │   ClickProcessor    │
-      │     (< 20 ms)    │               │   salva no SQLite   │
+      │                  │               │ consolida em lotes  │
       └──────────────────┘               └─────────────────────┘
 ```
 
-O usuário recebe o redirect antes do clique ser salvo no banco. A fila é limitada a 10 mil itens para proteger a memória, persiste cliques em lotes de até 100 e é drenada durante um shutdown normal. Em encerramentos abruptos, os itens ainda em memória podem ser perdidos.
+O evento entra em `PendingClicks` antes do HTTP 302. O processador move lotes de até 100 registros para `Clicks` em uma transação; ao reiniciar, retoma automaticamente os eventos pendentes.
 
 ---
 
@@ -120,17 +123,20 @@ O usuário recebe o redirect antes do clique ser salvo no banco. A fila é limit
 | **Core** | Redirecionamento | HTTP 302, < 5 ms com cache quente |
 | **Core** | Expiração | Data/hora por link, invalida automaticamente |
 | **Core** | Ativar / Desativar | Pausa links sem apagar histórico |
-| **Core** | Analytics | 30 dias de cliques, top referrers, breakdown por dispositivo |
-| **Core** | Dashboard | Lista paginada (máx. 50/página), busca, filtros e ações rápidas |
+| **Core** | Analytics | 7/30/90/180 dias ou histórico disponível, comparação, canais QR/link, referrers e dispositivos |
+| **Core** | Dashboard | Paginação, busca server-side, pastas, etiquetas, CSV e ações rápidas |
+| **Core** | Compartilhamento | QR Code e domínio personalizado autorizado por allowlist |
 | **Performance** | Cache Redis | Cache-aside com TTL que respeita a expiração do link |
-| **Performance** | Fila assíncrona | `Channel<Click>` limitado + persistência em lotes desacopla redirect do banco |
+| **Performance** | Fila durável | Outbox `PendingClicks` + sinal em memória + consolidação transacional em lotes |
 | **Performance** | Paginação | `PagedResult<T>` em todos os endpoints de listagem |
 | **Robustez** | Rate Limiting | ASP.NET Core nativo: 10 req/min (criação), 30 req/min (gerenciamento) por IP |
 | **Robustez** | Retry + Circuit Breaker | `AddStandardResilienceHandler` do Aspire em todos os `HttpClient` |
-| **Robustez** | Graceful Shutdown | Completa e drena a fila durante o encerramento normal |
+| **Robustez** | Recuperação de fila | Retoma cliques pendentes após falha ou reinício abrupto |
+| **Robustez** | Backup SQLite | Cópia consistente automática, intervalo e retenção configuráveis |
 | **Robustez** | Health Checks | `/health` verifica banco e Redis; `/alive` verifica o processo |
 | **Segurança** | Validação de destino | Aceita apenas HTTP/HTTPS e bloqueia localhost e redes privadas conhecidas |
-| **Segurança** | Visitante + conta opcional | Cookie HttpOnly, isolamento por proprietário, senhas protegidas e proteção CSRF |
+| **Segurança** | Visitante + conta opcional | Cookie HttpOnly, recuperação, rotação de sessões, lockout, senhas protegidas e CSRF |
+| **Segurança** | PostgreSQL RLS | Policies por proprietário em Links, Clicks e PendingClicks no modo AppHost |
 | **Segurança** | Security Headers | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` via NetEscapades |
 | **Segurança** | CORS | Restrito à origem do frontend configurada em `AllowedFrontendOrigins` |
 | **Qualidade** | FluentValidation | Validação Fail-Fast em todos os DTOs antes de tocar no banco |
@@ -145,9 +151,8 @@ O usuário recebe o redirect antes do clique ser salvo no banco. A fila é limit
 
 | Feature | Observação |
 |---|---|
-| Login externo e recuperação | Contas locais opcionais já funcionam; OIDC/OAuth e recuperação de senha são os próximos passos para uma implantação pública |
-| PostgreSQL + RLS | O servidor já isola por `OwnerId`; PostgreSQL é o próximo passo para reforçar isso com políticas nativas por linha |
-| Fila durável | A fila em memória prioriza baixa latência, mas não garante cliques durante falhas abruptas |
+| Login externo | Contas locais e recuperação por código já funcionam; OIDC/OAuth pode ser adicionado para uma implantação pública |
+| Verificação automática de domínio | A allowlist atual exige que o operador valide DNS e TLS antes de autorizar o host |
 | Testes com Redis real | A suíte de integração usa fallback sem Redis; falta validar cache e failover em container |
 
 ---
@@ -177,7 +182,7 @@ cd frontend && npm install && cd ..
 dotnet run --project LinkPulse.AppHost
 ```
 
-O Aspire abre o dashboard de observabilidade automaticamente e exibe as URLs de cada serviço:
+O Aspire abre o dashboard de observabilidade e sobe PostgreSQL, Redis, backend e frontend. O banco usa volume persistente; a API e as dependências permanecem internas:
 
 | Serviço | URL padrão |
 |---|---|
@@ -188,7 +193,7 @@ A API não publica uma porta fixa própria no AppHost. O frontend acessa o servi
 
 O frontend também pode ser rodado separadamente com `npm run dev` dentro de `frontend/` — nesse caso o `LinkPulse.Server` precisa estar rodando à parte para o proxy do Vite funcionar.
 
-O EF Core aplica as migrations automaticamente na inicialização. O arquivo `linkpulse.db` é criado na primeira execução — nenhum comando manual necessário.
+No AppHost, o schema PostgreSQL é criado na primeira execução e as policies RLS são aplicadas automaticamente. Ao iniciar apenas `LinkPulse.Server`, o modo padrão continua sendo SQLite e as migrations são aplicadas normalmente.
 
 ---
 
@@ -197,9 +202,43 @@ O EF Core aplica as migrations automaticamente na inicialização. O arquivo `li
 | Chave | Onde | Descrição |
 |---|---|---|
 | `ConnectionStrings:DefaultConnection` | `appsettings.json` / env var | Caminho do arquivo SQLite |
+| `ConnectionStrings:linkpulse` | Aspire / env var | Conexão PostgreSQL usada quando `Database:Provider=PostgreSQL` |
+| `Database:Provider` | env var | `PostgreSQL` no AppHost ou `Sqlite` no modo standalone |
 | `AllowedFrontendOrigins` | `appsettings.json` | Origens permitidas no CORS (sem `*` em produção) |
+| `DataProtection:KeysPath` | env var | Diretório persistente obrigatório em Staging/Production |
+| `CustomDomains:Allowed` | env var / config | Lista exata de hosts já configurados com DNS e TLS |
+| `Backup:*` | `appsettings.Development.json` | Ativação, diretório, intervalo e retenção dos backups SQLite |
+| `Privacy:ControllerName` | config / env var | Nome público do responsável pela implantação |
+| `Privacy:ContactUrl` | config / env var | Canal público para solicitações de privacidade e relatos de abuso |
+| `Privacy:PolicyVersion` | config / env var | Data da versão vigente da política (`AAAA-MM-DD`) |
+| `Privacy:AnalyticsEnabled` | config / env var | Permite desativar totalmente a coleta de analytics |
+| `Privacy:AnalyticsRetentionDays` | config / env var | Retenção automática dos eventos de visitantes (padrão: 180 dias); contas não expiram automaticamente |
+| `Privacy:RespectPrivacySignals` | config / env var | Respeita `Sec-GPC: 1` e `DNT: 1` (padrão: ligado) |
 
 Não há API Key, usuário ou senha obrigatórios. O servidor emite uma sessão visitante automaticamente. Quem quiser sincronizar e recuperar seus links em outro navegador pode criar uma conta opcional.
+
+### Segredos
+
+Arquivos `.env` e variantes locais, certificados, chaves privadas e diretórios de segredos são ignorados pelo Git. Não coloque segredos em variáveis `VITE_*`: elas fazem parte do bundle entregue ao navegador.
+
+No desenvolvimento, use o Secret Manager do .NET, sem gravar valores no repositório:
+
+```bash
+dotnet user-secrets --project LinkPulse.Server set "ConnectionStrings:DefaultConnection" "<conexao-local>"
+dotnet user-secrets --project LinkPulse.AppHost set "Parameters:postgres-password" "<senha-local>"
+```
+
+Em produção, injete os mesmos valores por variáveis de ambiente ou por um cofre de segredos. O CI executa `scripts/scan-secrets.ps1` e falha quando encontra credenciais de alta confiança em arquivos versionados.
+
+### Privacidade e LGPD
+
+O analytics persiste apenas o horário, a origem do referenciador, a categoria do dispositivo e o canal controlado (`qr` ou `direct`). Endereço IP, User-Agent completo, caminho, query string e fragmento do referenciador não são armazenados. Sinais `Sec-GPC: 1` e `DNT: 1` impedem o registro do evento. Para visitantes, os cliques expiram automaticamente conforme a retenção configurada; em contas, o histórico não expira automaticamente enquanto o link e a conta existirem.
+
+O QR Code não ocupa espaço no banco: ele é regenerado no frontend a partir do link salvo e pode ser reaberto ou baixado pelo dashboard e pela tela de análises. A URL codificada recebe `source=qr`, permitindo separar acessos de QR e link comum; eventos anteriores a essa funcionalidade são classificados como `direct`.
+
+O uso sem conta continua disponível. O titular pode exportar links em CSV, excluir links/analytics ou apagar permanentemente a conta. `GET /api/v1/privacy` expõe as configurações técnicas vigentes. Essas medidas apoiam os princípios de necessidade, transparência e segurança, mas a adequação jurídica também depende da finalidade, base legal, avisos e operação de cada implantação.
+
+O frontend publica documentos próprios em `/legal/privacidade`, `/legal/termos` e `/legal/cookies`. Antes de uma implantação pública, revise o nome do controlador, substitua o contato padrão por um canal privado e acessível ao titular e identifique os provedores reais de hospedagem e eventuais transferências internacionais. Os textos fornecidos são um ponto de partida técnico e não substituem revisão jurídica adequada ao uso concreto.
 
 ---
 
@@ -214,17 +253,25 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 | `GET` | `/api/v1/auth/csrf` | Emite token CSRF para o navegador | — |
 | `POST` | `/api/v1/auth/session` | Cria a sessão anônima automaticamente | 10 req/min por IP em produção |
 | `GET` | `/api/v1/auth/session` | Valida a sessão atual | — |
+| `GET` | `/api/v1/privacy` | Informa coleta, minimização, retenção e controles de privacidade | — |
 | `POST` | `/api/v1/auth/register` | Transforma a sessão visitante em conta e preserva seus links | 5 req/min por IP |
 | `POST` | `/api/v1/auth/login` | Entra na conta e incorpora links criados como visitante | 5 req/min por IP |
+| `POST` | `/api/v1/auth/recover` | Redefine a senha com código de recuperação e emite outro código | 5 req/min por IP |
+| `POST` | `/api/v1/auth/change-password` | Altera senha e revoga os outros cookies | 5 req/min por IP |
+| `POST` | `/api/v1/auth/revoke-sessions` | Revoga todas as sessões e volta ao modo visitante | 5 req/min por IP |
+| `DELETE` | `/api/v1/auth/account` | Exclui conta, links e analytics com senha + confirmação | 5 req/min por IP |
 | `POST` | `/api/v1/auth/logout` | Sai da conta e cria uma nova sessão visitante | — |
 | `POST` | `/api/v1/links` | Cria um link curto | 10 req/min por IP |
-| `GET` | `/api/v1/links` | Lista links paginados (`?page=&pageSize=`) | 30 req/min por IP |
-| `GET` | `/api/v1/links/{slug}/stats` | Analytics do link | 30 req/min por IP |
+| `GET` | `/api/v1/links` | Lista e filtra (`search`, `status`, `folder`, `tag`) | 30 req/min por IP |
+| `GET` | `/api/v1/links/export.csv` | Exporta os links e analytics em CSV | 30 req/min por IP |
+| `GET` | `/api/v1/links/{slug}/stats` | Analytics (`days=7`, `30` ou `90`) | 30 req/min por IP |
 | `PATCH` | `/api/v1/links/{slug}/toggle` | Ativa ou desativa o link | 30 req/min por IP |
 | `PATCH` | `/api/v1/links/{slug}/expiration` | Atualiza ou remove a data de expiração | 30 req/min por IP |
+| `PATCH` | `/api/v1/links/{slug}/metadata` | Atualiza pasta, etiquetas e domínio autorizado | 30 req/min por IP |
 | `DELETE` | `/api/v1/links/{slug}` | Exclui o link e seu histórico permanentemente | 30 req/min por IP |
 | `DELETE` | `/api/v1/links/clear-all?confirm=true` | Remove todos os links ⚠️ | 30 req/min por IP |
 | `GET` | `/r/{slug}` | Redireciona para a URL original | — |
+| `GET` | `https://domínio/{slug}` | Redireciona pelo domínio personalizado autorizado | — |
 | `GET` | `/health` | Readiness check | — |
 | `GET` | `/alive` | Liveness check | — |
 
@@ -237,7 +284,10 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 {
   "originalUrl": "https://www.example.com/pagina-muito-longa",
   "customSlug": "meu-link",            // opcional
-  "expiresAt": "2025-12-31T23:59:59Z"  // opcional
+  "expiresAt": "2027-12-31T23:59:59Z", // opcional
+  "folder": "Campanhas",               // opcional
+  "tags": ["social", "lançamento"],    // opcional, até 8
+  "customDomain": "go.exemplo.com"      // opcional e autorizado no servidor
 }
 
 // 201 Created
@@ -246,9 +296,12 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
   "slug": "meu-link",
   "originalUrl": "https://www.example.com/pagina-muito-longa",
   "createdAt": "2025-01-15T10:30:00Z",
-  "expiresAt": "2025-12-31T23:59:59Z",
+  "expiresAt": "2027-12-31T23:59:59Z",
   "isActive": true,
-  "totalClicks": 0
+  "totalClicks": 0,
+  "folder": "Campanhas",
+  "tags": ["social", "lançamento"],
+  "customDomain": "go.exemplo.com"
 }
 ```
 
@@ -263,7 +316,7 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 ### `GET /api/v1/links`
 
 ```
-GET /api/v1/links?page=1&pageSize=10
+GET /api/v1/links?page=1&pageSize=10&search=promo&status=active&folder=Campanhas&tag=social
 
 // 200 OK
 {
@@ -290,6 +343,10 @@ GET /api/v1/links?page=1&pageSize=10
   "expiresAt": null,
   "isActive": true,
   "totalClicks": 142,
+  "periodDays": 30,
+  "periodClicks": 64,
+  "previousPeriodClicks": 51,
+  "changePercentage": 25.5,
   "clicksByDay": [
     { "date": "2025-01-01", "count": 12 },
     { "date": "2025-01-02", "count": 8 }
@@ -361,9 +418,11 @@ O `/health` retorna sucesso somente quando as dependências registradas estão p
 
 - **Autorização no servidor**: todas as rotas `/api/v1/links*` exigem a policy `LinkOwner`; alterar estado do React não concede acesso
 - **Conta opcional**: o servidor cria um visitante de 256 bits automaticamente; cadastro e login só aparecem como opção
-- **Sessão protegida**: cookie persistente `HttpOnly`, `SameSite=Strict`, renovação deslizante e `Secure` fora de Development
+- **Sessão protegida**: cookie `HttpOnly`, `SameSite=Strict`, `Secure` fora de Development, stamp revogável e chaves Data Protection persistentes
 - **Isolamento de propriedade**: todas as consultas e alterações filtram o `OwnerId` extraído da sessão protegida
 - **Senhas protegidas**: contas usam o `PasswordHasher` versionado do ASP.NET Core; a senha nunca é salva em texto puro
+- **Defesa contra força bruta**: cinco falhas bloqueiam temporariamente a conta; usuário inexistente também passa por verificação criptográfica de tempo
+- **Recuperação sem e-mail**: um código de uso único é exibido somente no cadastro e rotacionado após a recuperação
 - **CSRF**: a criação da sessão e todas as operações de escrita exigem token separado no header `X-CSRF-TOKEN`
 - **Sem Web Storage**: sessão e tokens não são gravados em `localStorage` nem `sessionStorage`
 - **Validação de URL**: destinos fora de HTTP/HTTPS, localhost, loopback e redes privadas conhecidas são rejeitados
@@ -377,7 +436,7 @@ No modo visitante, apagar os cookies perde o vínculo administrativo com os link
 
 ### Sobre RLS
 
-O banco atual é SQLite e não oferece políticas nativas de Row-Level Security. O LinkPulse aplica o isolamento no servidor: o `OwnerId` vem do cookie protegido e participa de todas as consultas de gerenciamento. Para defesa em profundidade em uma implantação multiusuário, o caminho recomendado é PostgreSQL com policies RLS no próprio banco. Um filtro apenas no React não oferece essa proteção.
+O AppHost usa PostgreSQL e habilita/força policies RLS em `Links`, `Clicks` e `PendingClicks`. Nas rotas administrativas, um interceptor define o `OwnerId` da sessão protegida na conexão e o banco aplica a política por linha. As rotas públicas de redirecionamento e os workers usam o escopo interno sem proprietário; a autorização de gerenciamento continua exigida no ASP.NET Core. No modo SQLite standalone, o isolamento permanece aplicado em todas as consultas do backend.
 
 ---
 
@@ -393,8 +452,8 @@ dotnet test
 | `DeviceDetectorTests` | Classificação Mobile / Desktop / Tablet / Bot por User-Agent |
 | `SlugGeneratorTests` | Unicidade, tamanho (7 chars) e charset Base62 do slug gerado |
 | `UrlSecurityValidatorTests` | Bloqueio de IPs privados, localhost, IPv6 e URLs malformadas |
-| `ClickQueueTests` | Limite e backpressure da fila de analytics |
-| `LinkApiIntegrationTests` | API v1, sessão, redirects, CRUD, paginação e health checks |
+| `ClickQueueTests` | Coalescência do sinal da caixa de saída durável |
+| `LinkApiIntegrationTests` | Conta opcional, isolamento, CSRF, lockout, recuperação, RLS lógico, outbox, CRUD, CSV, domínios e health checks |
 
 ---
 
@@ -412,15 +471,16 @@ LinkPulse/
 │   │   ├── LinkEndpointsV1.cs       # API de gerenciamento /api/v1
 │   │   └── ErrorPages.cs            # Página 404 HTML para links inexistentes/inativos/expirados
 │   ├── Services/
-│   │   ├── ClickQueue.cs            # Channel limitado + persistência em lotes
+│   │   ├── ClickQueue.cs            # Outbox durável + sinal + consolidação em lotes
+│   │   ├── SqliteBackupService.cs   # Backup consistente e retenção configurável
 │   │   ├── LinkCache.cs             # Cache-aside e invalidação por namespace
 │   │   ├── DeviceDetector.cs        # Classifica dispositivos por User-Agent
 │   │   ├── SlugGenerator.cs         # Base62, 7 chars, colisão-safe
 │   │   └── UrlSecurityValidator.cs  # Anti-SSRF: valida e normaliza URLs
 │   ├── Data/
 │   │   └── LinkPulseDbContext.cs    # EF Core + SQLite, migrations automáticas no startup
-│   ├── Models/                      # Link.cs, Click.cs
-│   ├── Security/                    # Cookie anônimo, policy LinkOwner e filtro CSRF
+│   ├── Models/                      # Link, Click, PendingClick e Account
+│   ├── Security/                    # Cookies, CSRF, stamp de sessão e PostgreSQL RLS
 │   ├── Dtos/                        # LinkDtos.cs com DTOs e validators FluentValidation
 │   ├── Extensions.cs                # Health checks, OpenTelemetry, Retry, Service Discovery
 │   ├── Program.cs                   # Pipeline completo
@@ -442,7 +502,7 @@ LinkPulse/
         └── pages/
             ├── Home.jsx             # Criar link + lista dos últimos criados
             ├── Dashboard.jsx        # Lista paginada com filtros e ações
-            └── LinkStats.jsx        # Gráfico de área 30 dias + referrers + donut de dispositivos
+            └── LinkStats.jsx        # Períodos e histórico disponível, QR/link, referrers e dispositivos
 ```
 
 ---

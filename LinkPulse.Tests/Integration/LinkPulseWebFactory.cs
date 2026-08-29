@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace LinkPulse.Tests.Integration;
 
@@ -14,11 +15,21 @@ namespace LinkPulse.Tests.Integration;
 /// </summary>
 public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
 {
-    private readonly SqliteConnection _connection = CreateOpenConnection();
+    private readonly string _connectionString =
+        $"Data Source=LinkPulseTests-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Default Timeout=10";
+    private readonly SqliteConnection _keepAliveConnection;
+
+    public LinkPulseWebFactory()
+    {
+        _keepAliveConnection = new SqliteConnection(_connectionString);
+        _keepAliveConnection.Open();
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("CustomDomains:Allowed:0", "go.example.test");
+        builder.ConfigureLogging(logging => logging.ClearProviders());
 
         builder.ConfigureServices(services =>
         {
@@ -28,7 +39,7 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
             services.RemoveAll<LinkPulseDbContext>();
 
             services.AddDbContext<LinkPulseDbContext>(options =>
-                options.UseSqlite(_connection));
+                options.UseSqlite(_connectionString));
 
             // Remove Redis para permitir fallback nos endpoints
             services.RemoveAll(typeof(StackExchange.Redis.IConnectionMultiplexer));
@@ -48,13 +59,6 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         if (disposing)
-            _connection.Dispose();
-    }
-
-    private static SqliteConnection CreateOpenConnection()
-    {
-        var connection = new SqliteConnection("Data Source=:memory:");
-        connection.Open();
-        return connection;
+            _keepAliveConnection.Dispose();
     }
 }

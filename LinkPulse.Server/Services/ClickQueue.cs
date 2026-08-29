@@ -5,36 +5,43 @@ using System.Threading.Channels;
 
 namespace LinkPulse.Server.Services;
 
+/// <summary>
+/// Persiste eventos antes de sinalizar o processador. O canal é apenas um aviso;
+/// a fonte de verdade é a tabela PendingClicks.
+/// </summary>
 public sealed class ClickQueue(ILogger<ClickQueue> logger)
 {
-    private const int Capacity = 10_000;
-    private readonly Channel<Click> _channel = Channel.CreateBounded<Click>(new BoundedChannelOptions(Capacity)
+    private readonly Channel<byte> _signal = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
     {
         SingleReader = true,
         SingleWriter = false,
         FullMode = BoundedChannelFullMode.Wait
     });
-    private long _droppedClicks;
 
-    internal ChannelReader<Click> Reader => _channel.Reader;
+    internal ChannelReader<byte> Reader => _signal.Reader;
 
-    public bool TryEnqueue(Click click)
+    public async Task<bool> EnqueueAsync(
+        LinkPulseDbContext db,
+        PendingClick click,
+        CancellationToken cancellationToken)
     {
-        if (_channel.Writer.TryWrite(click))
-            return true;
-
-        long droppedClicks = Interlocked.Increment(ref _droppedClicks);
-        if (droppedClicks == 1 || droppedClicks % 100 == 0)
+        try
         {
-            logger.LogWarning(
-                "Fila de cliques cheia. {DroppedClicks} clique(s) descartado(s) para proteger a memória do processo.",
-                droppedClicks);
+            db.PendingClicks.Add(click);
+            await db.SaveChangesAsync(cancellationToken);
+            Signal();
+            return true;
         }
-
-        return false;
+        catch (Exception exception) when (exception is DbUpdateException or OperationCanceledException)
+        {
+            logger.LogError(exception, "Não foi possível persistir o clique {ClickId} na caixa de saída.", click.Id);
+            return false;
+        }
     }
 
-    public void Complete() => _channel.Writer.TryComplete();
+    public bool Signal() => _signal.Writer.TryWrite(0);
+
+    public void Complete() => _signal.Writer.TryComplete();
 }
 
 public sealed class ClickProcessorBackgroundService(
@@ -43,25 +50,41 @@ public sealed class ClickProcessorBackgroundService(
     ILogger<ClickProcessorBackgroundService> logger) : BackgroundService
 {
     private const int BatchSize = 100;
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        try
+        while (!stoppingToken.IsCancellationRequested)
         {
-            while (await queue.Reader.WaitToReadAsync())
+            try
             {
-                var batch = new List<Click>(BatchSize);
-                while (batch.Count < BatchSize && queue.Reader.TryRead(out var click))
-                    batch.Add(click);
+                while (await PersistNextBatchAsync(stoppingToken))
+                {
+                }
 
-                if (batch.Count > 0)
-                    await PersistBatchAsync(batch);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                timeout.CancelAfter(PollInterval);
+                try
+                {
+                    await queue.Reader.ReadAsync(timeout.Token);
+                    while (queue.Reader.TryRead(out _))
+                    {
+                    }
+                }
+                catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
+                {
+                    // A consulta periódica recupera eventos após reinícios e falhas transitórias.
+                }
             }
-        }
-        catch (Exception exception)
-        {
-            logger.LogCritical(exception, "O processador da fila de cliques foi interrompido inesperadamente.");
-            throw;
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Falha transitória ao processar a caixa de saída de cliques.");
+                await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
+            }
         }
     }
 
@@ -71,21 +94,32 @@ public sealed class ClickProcessorBackgroundService(
         await base.StopAsync(cancellationToken);
     }
 
-    private async Task PersistBatchAsync(IReadOnlyCollection<Click> batch)
+    private async Task<bool> PersistNextBatchAsync(CancellationToken cancellationToken)
     {
-        try
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
+        var pending = await db.PendingClicks
+            .OrderBy(click => click.Timestamp)
+            .Take(BatchSize)
+            .ToListAsync(cancellationToken);
+
+        if (pending.Count == 0)
+            return false;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        db.Clicks.AddRange(pending.Select(click => new Click
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
-            dbContext.Clicks.AddRange(batch);
-            await dbContext.SaveChangesAsync();
-        }
-        catch (DbUpdateException exception)
-        {
-            logger.LogError(
-                exception,
-                "Erro ao persistir um lote de {ClickCount} clique(s). O lote foi descartado.",
-                batch.Count);
-        }
+            Id = click.Id,
+            LinkId = click.LinkId,
+            Timestamp = click.Timestamp,
+            Referrer = click.Referrer,
+            UserAgent = click.UserAgent,
+            DeviceType = click.DeviceType,
+            AccessSource = click.AccessSource
+        }));
+        db.PendingClicks.RemoveRange(pending);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return pending.Count == BatchSize;
     }
 }

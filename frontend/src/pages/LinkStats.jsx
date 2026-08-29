@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -10,12 +10,13 @@ import {
   Pie,
   Cell
 } from 'recharts';
-import { ArrowLeft, MousePointer, Calendar, ExternalLink, RefreshCw } from 'lucide-react';
+import { ArrowLeft, MousePointer, Calendar, ExternalLink, RefreshCw, TrendingUp, TrendingDown, Minus, QrCode, Link2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Badge } from '../components/Badge.jsx';
 import { Button } from '../components/Button.jsx';
 import { Card } from '../components/Card.jsx';
 import { PulseLoader } from '../components/PulseLoader.jsx';
+import { QrCodeDialog } from '../components/QrCodeDialog.jsx';
 
 const DEVICE_COLORS = {
   Desktop: 'var(--color-accent)',
@@ -29,27 +30,37 @@ export const LinkStats = ({ slug, onBack }) => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [periodDays, setPeriodDays] = useState(30);
+  const [showQrCode, setShowQrCode] = useState(false);
 
-  const fetchStats = async (slugToFetch) => {
+  const fetchStats = useCallback(async (slugToFetch) => {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.getLinkStats(slugToFetch);
+      const data = await api.getLinkStats(slugToFetch, periodDays);
       setStats(data);
     } catch (err) {
       setError(err.message || 'Erro ao carregar analíticas do link.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [periodDays]);
 
   useEffect(() => {
     if (slug) {
       fetchStats(slug);
     }
-  }, [slug]);
+  }, [fetchStats, slug]);
 
   if (!slug) return null;
+
+  const qrClicks = stats?.accessSourceBreakdown
+    ?.find((item) => item.source === 'qr')?.count ?? 0;
+  const directClicks = stats?.accessSourceBreakdown
+    ?.find((item) => item.source === 'direct')?.count ?? 0;
+  const periodLabel = stats?.allAvailableHistory
+    ? 'Todo o histórico disponível'
+    : `Últimos ${stats?.periodDays ?? periodDays} dias`;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)', width: '100%' }}>
@@ -88,9 +99,28 @@ export const LinkStats = ({ slug, onBack }) => {
             )}
           </div>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => fetchStats(slug)} icon={<RefreshCw size={16} />}>
-          Atualizar
-        </Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+          {stats && (
+            <Button variant="secondary" size="sm" onClick={() => setShowQrCode(true)} icon={<QrCode size={16} />}>
+              Ver QR Code
+            </Button>
+          )}
+          <select
+            value={periodDays}
+            onChange={(event) => setPeriodDays(Number(event.target.value))}
+            aria-label="Período das estatísticas"
+            className="period-select"
+          >
+            <option value={7}>7 dias</option>
+            <option value={30}>30 dias</option>
+            <option value={90}>90 dias</option>
+            <option value={180}>180 dias</option>
+            <option value={0}>Tudo disponível</option>
+          </select>
+          <Button variant="secondary" size="sm" onClick={() => fetchStats(slug)} icon={<RefreshCw size={16} />}>
+            Atualizar
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -111,7 +141,7 @@ export const LinkStats = ({ slug, onBack }) => {
                 <MousePointer size={22} />
               </div>
               <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Total de Cliques</span>
+                <span style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', fontWeight: 600 }}>Total disponível</span>
                 <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-text-primary)' }}>{stats.totalClicks}</div>
               </div>
             </Card>
@@ -127,9 +157,40 @@ export const LinkStats = ({ slug, onBack }) => {
                 </div>
               </div>
             </Card>
+
+            <Card style={{ padding: 'var(--space-4)', display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: 'var(--radius-main)', backgroundColor: 'var(--color-accent-glow)', color: 'var(--color-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {stats.changePercentage === null || stats.changePercentage === 0
+                  ? <Minus size={22} />
+                  : stats.changePercentage > 0
+                    ? <TrendingUp size={22} />
+                    : <TrendingDown size={22} />}
+              </div>
+              <div>
+                <span style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', fontWeight: 600 }}>{periodLabel}</span>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-text-primary)' }}>
+                  {stats.periodClicks} cliques
+                </div>
+                <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
+                  {stats.changePercentage === null
+                    ? stats.allAvailableHistory ? 'Sem comparação de período' : 'Sem base no período anterior'
+                    : `${stats.changePercentage > 0 ? '+' : ''}${stats.changePercentage}% vs. período anterior`}
+                </span>
+              </div>
+            </Card>
           </div>
 
-          <Card title="Desempenho de Cliques (Últimos 30 dias)">
+          <p className="analytics-retention-note">
+            {stats.analyticsRetentionUnlimited
+              ? stats.allAvailableHistory
+                ? `Exibindo todo o histórico desta conta desde ${new Date(stats.availableFrom).toLocaleDateString('pt-BR')}.`
+                : 'Contas mantêm o histórico de analytics sem expiração automática.'
+              : stats.allAvailableHistory
+                ? `Exibindo os eventos de visitante disponíveis desde ${new Date(stats.availableFrom).toLocaleDateString('pt-BR')}.`
+                : `No modo visitante, o detalhamento é mantido por até ${stats.analyticsRetentionDays ?? 180} dias.`}
+          </p>
+
+          <Card title={`Desempenho de cliques — ${periodLabel.toLowerCase()}`}>
             <div style={{ height: '240px', width: '100%', marginTop: 'var(--space-3)' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={stats.clicksByDay} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -164,7 +225,7 @@ export const LinkStats = ({ slug, onBack }) => {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', marginTop: 'var(--space-3)' }}>
                   {stats.topReferrers.map((ref, idx) => {
-                    const percentage = stats.totalClicks > 0 ? Math.round((ref.count / stats.totalClicks) * 100) : 0;
+                    const percentage = stats.periodClicks > 0 ? Math.round((ref.count / stats.periodClicks) * 100) : 0;
                     return (
                       <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
@@ -225,8 +286,52 @@ export const LinkStats = ({ slug, onBack }) => {
               )}
             </Card>
           </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 'var(--space-6)' }}>
+            <Card title="Canal de acesso">
+              <div className="access-channel-grid">
+                <div>
+                  <span className="access-channel-grid__icon"><QrCode size={18} /></span>
+                  <strong>{qrClicks.toLocaleString('pt-BR')}</strong>
+                  <small>via QR Code</small>
+                </div>
+                <div>
+                  <span className="access-channel-grid__icon"><Link2 size={18} /></span>
+                  <strong>{directClicks.toLocaleString('pt-BR')}</strong>
+                  <small>via link comum</small>
+                </div>
+              </div>
+              <p className="analytics-card-note">
+                A separação começa com os novos QR Codes rastreáveis; acessos antigos aparecem como link comum.
+              </p>
+            </Card>
+
+            <Card title="Dispositivos via QR Code">
+              {!stats.qrDeviceBreakdown?.length ? (
+                <p style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>Nenhum acesso por QR neste período.</p>
+              ) : (
+                <div className="analytics-breakdown-list">
+                  {stats.qrDeviceBreakdown.map((device) => {
+                    const percentage = qrClicks > 0 ? Math.round((device.count / qrClicks) * 100) : 0;
+                    return (
+                      <div key={device.deviceType}>
+                        <span>{device.deviceType}</span>
+                        <strong>{device.count.toLocaleString('pt-BR')} ({percentage}%)</strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+          </div>
         </>
       ) : null}
+      {showQrCode && stats && (
+        <QrCodeDialog
+          link={{ slug: stats.slug, customDomain: stats.customDomain }}
+          onClose={() => setShowQrCode(false)}
+        />
+      )}
     </div>
   );
 };

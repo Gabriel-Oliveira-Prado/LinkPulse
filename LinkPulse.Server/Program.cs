@@ -8,11 +8,15 @@ using LinkPulse.Server.OpenApi;
 using LinkPulse.Server.Security;
 using LinkPulse.Server.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(options =>
+    options.Limits.MaxRequestBodySize = RequestHardeningMiddleware.MaximumRequestBodySize);
 
 // Configuração do Aspire e Redis
 builder.AddServiceDefaults();
@@ -21,7 +25,12 @@ if (!builder.Environment.IsEnvironment("Testing"))
     builder.AddRedisClient("cache");
 }
 
-// SQLite em todos os ambientes; os testes substituem a conexão por SQLite em memória.
+string databaseProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
+bool usePostgres = databaseProvider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<PostgresRlsConnectionInterceptor>();
+
+// SQLite continua disponível para execução isolada; o AppHost usa PostgreSQL com RLS.
 if (builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddDbContext<LinkPulseDbContext>(options =>
@@ -29,8 +38,21 @@ if (builder.Environment.IsEnvironment("Testing"))
 }
 else
 {
-    builder.Services.AddDbContext<LinkPulseDbContext>(options =>
-        options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=linkpulse.db"));
+    builder.Services.AddDbContext<LinkPulseDbContext>((services, options) =>
+    {
+        if (usePostgres)
+        {
+            string connectionString = builder.Configuration.GetConnectionString("linkpulse")
+                ?? builder.Configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Configure a connection string PostgreSQL 'linkpulse'.");
+            options.UseNpgsql(connectionString)
+                .AddInterceptors(services.GetRequiredService<PostgresRlsConnectionInterceptor>());
+        }
+        else
+        {
+            options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=linkpulse.db");
+        }
+    });
 }
 
 builder.Services.AddHealthChecks()
@@ -39,11 +61,39 @@ builder.Services.AddHealthChecks()
 // Registro assíncrono de cliques via Channel<T> e BackgroundService
 builder.Services.AddSingleton<ClickQueue>();
 builder.Services.AddHostedService<ClickProcessorBackgroundService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<AnalyticsRetentionService>();
 builder.Services.AddSingleton<LinkCache>();
+if (!builder.Environment.IsEnvironment("Testing") && !usePostgres &&
+    builder.Configuration.GetValue<bool?>("Backup:Enabled") is not false)
+{
+    builder.Services.AddHostedService<SqliteBackupService>();
+}
 
 // Sessão anônima automática, protegida e validada exclusivamente no servidor.
+var dataProtection = builder.Services.AddDataProtection()
+    .SetApplicationName("LinkPulse");
+string? dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+if (string.IsNullOrWhiteSpace(dataProtectionKeysPath) && builder.Environment.IsDevelopment())
+    dataProtectionKeysPath = ".linkpulse/data-protection-keys";
+else if (string.IsNullOrWhiteSpace(dataProtectionKeysPath) && builder.Environment.IsEnvironment("Testing"))
+    dataProtectionKeysPath = Path.Combine(Path.GetTempPath(), "LinkPulse.Tests", "data-protection-keys");
+
+if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+{
+    string fullKeysPath = Path.GetFullPath(dataProtectionKeysPath, builder.Environment.ContentRootPath);
+    Directory.CreateDirectory(fullKeysPath);
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(fullKeysPath));
+}
+else if (builder.Environment.IsProduction() || builder.Environment.IsStaging())
+{
+    throw new InvalidOperationException(
+        "Configure DataProtection:KeysPath em ambientes publicados para preservar e revogar sessões corretamente.");
+}
+
 builder.Services.AddAnonymousSessionSecurity(builder.Environment);
-builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
+builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
+builder.Services.AddSingleton<AccountCredentialTimingService>();
 
 // Documentação OpenAPI / Swagger
 builder.Services.AddOpenApiDocumentation(builder.Configuration);
@@ -167,7 +217,10 @@ if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
-    db.Database.Migrate(); //Cria o banco de dados local. e depois surge o arquivo linkpulse-dev.db dentro da pasta LinkPulse.Server.
+    if (usePostgres)
+        await PostgresRlsInitializer.InitializeAsync(db);
+    else
+        db.Database.Migrate();
 
     app.UseRateLimiter();
 }
@@ -195,12 +248,16 @@ app.UseStatusCodePages(async statusCodeContext =>
     }
 });
 
+app.UseMiddleware<RequestHardeningMiddleware>();
+
 app.MapDefaultEndpoints();
 app.MapLinkEndpoints();
 app.MapAuthEndpoints();
 app.MapLinkEndpointsV1();
+app.MapPrivacyEndpoints();
 
 app.UseFileServer();
+app.MapFallbackToFile("/legal/{*path:nonfile}", "index.html");
 
 app.Run();
 

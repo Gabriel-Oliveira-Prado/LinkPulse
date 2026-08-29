@@ -8,6 +8,7 @@ public class Click
     public string? Referrer { get; set; }
     public string? UserAgent { get; set; }
     public string? DeviceType { get; set; }
+    public string AccessSource { get; set; } = "direct";
 
     public Link Link { get; set; } = null!;
 }

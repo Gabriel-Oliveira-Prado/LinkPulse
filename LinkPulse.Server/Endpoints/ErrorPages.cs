@@ -11,7 +11,6 @@ namespace LinkPulse.Server.Endpoints;
 public static class ErrorPages
 {
     private const string BaseStyles = """
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
 
         :root {
             --color-bg: #F0F2F5;

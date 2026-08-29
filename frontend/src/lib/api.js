@@ -112,6 +112,49 @@ export const api = {
     return result;
   },
 
+  async recover(username, recoveryCode, newPassword) {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/recover`, {
+      method: 'POST',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ username, recoveryCode, newPassword })
+    });
+    const result = await handleResponse(response, false);
+    await refreshCsrfToken();
+    return result;
+  },
+
+  async changePassword(currentPassword, newPassword) {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/change-password`, {
+      method: 'POST',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+    const result = await handleResponse(response, false);
+    await refreshCsrfToken();
+    return result;
+  },
+
+  async revokeSessions() {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/revoke-sessions`, {
+      method: 'POST',
+      headers: await securityHeaders()
+    });
+    const result = await handleResponse(response);
+    await refreshCsrfToken();
+    return result;
+  },
+
+  async deleteAccount(password) {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/account`, {
+      method: 'DELETE',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ password, confirm: true })
+    });
+    const result = await handleResponse(response, false);
+    await refreshCsrfToken();
+    return result;
+  },
+
   async logout() {
     const response = await fetchWithTimeout(`${API_ROOT}/auth/logout`, {
       method: 'POST',
@@ -131,14 +174,37 @@ export const api = {
     return handleResponse(response);
   },
 
-  async getLinks(page = 1, pageSize = 10) {
-    const response = await fetchWithTimeout(`${API_ROOT}/links?page=${page}&pageSize=${pageSize}`);
+  async getLinks(page = 1, pageSize = 10, filters = {}) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '' && value !== 'all') {
+        params.set(key, String(value));
+      }
+    });
+    const response = await fetchWithTimeout(`${API_ROOT}/links?${params}`);
     return handleResponse(response);
   },
 
-  async getLinkStats(slug) {
-    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/stats`);
+  async getLinkStats(slug, days = 30) {
+    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/stats?days=${days}`);
     return handleResponse(response);
+  },
+
+  async updateLinkMetadata(slug, folder, tags, customDomain = null) {
+    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/metadata`, {
+      method: 'PATCH',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ folder: folder || null, tags, customDomain: customDomain || null })
+    });
+    return handleResponse(response);
+  },
+
+  async downloadLinksCsv() {
+    const response = await fetchWithTimeout(`${API_ROOT}/links/export.csv`);
+    if (!response.ok) {
+      await handleResponse(response);
+    }
+    return response.blob();
   },
 
   async toggleLink(slug) {

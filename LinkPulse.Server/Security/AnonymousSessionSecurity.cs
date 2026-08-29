@@ -1,5 +1,8 @@
+using LinkPulse.Server.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace LinkPulse.Server.Security;
@@ -9,12 +12,53 @@ public static class AnonymousSessionDefaults
     public const string AuthenticationScheme = "LinkPulse.Anonymous";
     public const string AuthorizationPolicy = "LinkOwner";
     public const string CookieName = "LinkPulse.AnonymousSession";
-    public const string LegacyOwnerId = "legacy";
     public const string AccountIdClaim = "linkpulse:account_id";
+    public const string SecurityStampClaim = "linkpulse:security_stamp";
 
     public static string GetOwnerId(ClaimsPrincipal user) =>
         user.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new InvalidOperationException("A sessão não possui um identificador de proprietário.");
+}
+
+public sealed class SessionCookieEvents(LinkPulseDbContext db) : CookieAuthenticationEvents
+{
+    public override Task RedirectToLogin(RedirectContext<CookieAuthenticationOptions> context)
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    }
+
+    public override Task RedirectToAccessDenied(RedirectContext<CookieAuthenticationOptions> context)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    }
+
+    public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
+    {
+        string? accountIdValue = context.Principal?.FindFirstValue(AnonymousSessionDefaults.AccountIdClaim);
+        if (accountIdValue is null)
+            return;
+
+        string? presentedStamp = context.Principal?.FindFirstValue(AnonymousSessionDefaults.SecurityStampClaim);
+        bool validAccountId = Guid.TryParse(accountIdValue, out Guid accountId);
+        string? currentStamp = validAccountId
+            ? await db.Accounts
+                .AsNoTracking()
+                .Where(account => account.Id == accountId)
+                .Select(account => account.SecurityStamp)
+                .FirstOrDefaultAsync(context.HttpContext.RequestAborted)
+            : null;
+
+        if (currentStamp is not null &&
+            string.Equals(currentStamp, presentedStamp, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(AnonymousSessionDefaults.AuthenticationScheme);
+    }
 }
 
 public sealed class AntiforgeryEndpointFilter(IAntiforgery antiforgery) : IEndpointFilter
@@ -51,6 +95,7 @@ public static class AnonymousSessionSecurityExtensions
         IWebHostEnvironment environment)
     {
         services.AddScoped<AntiforgeryEndpointFilter>();
+        services.AddScoped<SessionCookieEvents>();
 
         services.AddAuthentication(AnonymousSessionDefaults.AuthenticationScheme)
             .AddCookie(AnonymousSessionDefaults.AuthenticationScheme, options =>
@@ -64,6 +109,7 @@ public static class AnonymousSessionSecurityExtensions
                 options.Cookie.Path = "/";
                 options.ExpireTimeSpan = TimeSpan.FromDays(365);
                 options.SlidingExpiration = true;
+                options.EventsType = typeof(SessionCookieEvents);
 
                 options.Events.OnRedirectToLogin = context =>
                 {

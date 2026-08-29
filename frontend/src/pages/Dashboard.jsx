@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ExternalLink, Copy, Check, BarChart2, Trash2, Search, Eye, Power, RotateCcw, Clock, FilterX } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ExternalLink, Copy, Check, BarChart2, Trash2, Search, Eye, Power, RotateCcw, Clock, FilterX, Download, FolderPen, QrCode } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { api } from '../lib/api.js';
 import { Button } from '../components/Button.jsx';
@@ -8,6 +8,8 @@ import { Card } from '../components/Card.jsx';
 import { Badge } from '../components/Badge.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { PulseLoader } from '../components/PulseLoader.jsx';
+import { QrCodeDialog } from '../components/QrCodeDialog.jsx';
+import { getShortUrl } from '../lib/linkUrls.js';
 import { showConfirm, showAlert, showToast } from '../lib/swal.js';
 
 export const Dashboard = ({ onSelectStats }) => {
@@ -18,24 +20,38 @@ export const Dashboard = ({ onSelectStats }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateFilter, setDateFilter] = useState('');
+  const [folderFilter, setFolderFilter] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
   const [copiedId, setCopiedId] = useState(null);
+  const [qrLink, setQrLink] = useState(null);
 
-  const fetchLinks = async (targetPage) => {
+  const fetchLinks = useCallback(async (targetPage) => {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.getLinks(targetPage, 10);
+      const res = await api.getLinks(targetPage, 10, {
+        search: searchQuery.trim(),
+        status: statusFilter,
+        folder: folderFilter.trim(),
+        tag: tagFilter.trim(),
+        createdOn: dateFilter
+      });
       setPagedData(res);
     } catch (err) {
       setError(err.message || 'Erro ao carregar lista de links.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [dateFilter, folderFilter, searchQuery, statusFilter, tagFilter]);
 
   useEffect(() => {
-    fetchLinks(page);
-  }, [page]);
+    const timeoutId = setTimeout(() => fetchLinks(page), 250);
+    return () => clearTimeout(timeoutId);
+  }, [fetchLinks, page]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [dateFilter, folderFilter, searchQuery, statusFilter, tagFilter]);
 
   const handleToggleActive = async (slug, currentStatus) => {
     const actionName = currentStatus ? 'desativar' : 'ativar';
@@ -186,11 +202,15 @@ export const Dashboard = ({ onSelectStats }) => {
     }
   };
 
-  const copyToClipboard = (url, id) => {
-    navigator.clipboard.writeText(url);
-    setCopiedId(id);
-    showToast({ title: 'Copiado para a área de transferência', icon: 'success' });
-    setTimeout(() => setCopiedId(null), 2000);
+  const copyToClipboard = async (url, id) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(id);
+      showToast({ title: 'Copiado para a área de transferência', icon: 'success' });
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      showToast({ title: 'Não foi possível copiar automaticamente', icon: 'error' });
+    }
   };
 
   const showFullClicksModal = (clicks) => {
@@ -201,37 +221,66 @@ export const Dashboard = ({ onSelectStats }) => {
     });
   };
 
-  const getFullShortUrl = (slug) => `${window.location.origin}/r/${slug}`;
+  const handleEditMetadata = async (item) => {
+    const result = await Swal.fire({
+      title: 'Organizar link',
+      html: `
+        <div class="swal-form-grid">
+          <label for="swal-folder">Pasta</label>
+          <input id="swal-folder" class="swal2-input" maxlength="80" placeholder="Ex.: Campanhas" />
+          <label for="swal-tags">Etiquetas</label>
+          <input id="swal-tags" class="swal2-input" placeholder="social, lançamento" />
+          <small>Separe por vírgulas. Máximo de 8 etiquetas.</small>
+          <label for="swal-custom-domain">Domínio personalizado</label>
+          <input id="swal-custom-domain" class="swal2-input" maxlength="253" placeholder="go.seudominio.com" />
+          <small>O domínio precisa estar autorizado no servidor e com DNS/TLS configurado.</small>
+        </div>
+      `,
+      didOpen: () => {
+        document.getElementById('swal-folder').value = item.folder || '';
+        document.getElementById('swal-tags').value = (item.tags || []).join(', ');
+        document.getElementById('swal-custom-domain').value = item.customDomain || '';
+      },
+      showCancelButton: true,
+      confirmButtonText: 'Salvar',
+      cancelButtonText: 'Cancelar',
+      focusConfirm: false,
+      preConfirm: () => ({
+        folder: document.getElementById('swal-folder').value.trim(),
+        tags: document.getElementById('swal-tags').value.split(',').map((tag) => tag.trim()).filter(Boolean),
+        customDomain: document.getElementById('swal-custom-domain').value.trim()
+      })
+    });
+    if (!result.isConfirmed) return;
+
+    try {
+      await api.updateLinkMetadata(item.slug, result.value.folder, result.value.tags, result.value.customDomain);
+      showToast({ title: 'Organização atualizada!', icon: 'success' });
+      fetchLinks(page);
+    } catch (err) {
+      showAlert({ title: 'Erro', text: err.message || 'Falha ao organizar o link.', icon: 'error' });
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      const blob = await api.downloadLinksCsv();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `linkpulse-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      showToast({ title: 'Relatório CSV exportado!', icon: 'success' });
+    } catch (err) {
+      showAlert({ title: 'Erro', text: err.message || 'Falha ao exportar o relatório.', icon: 'error' });
+    }
+  };
 
   const items = pagedData?.items || [];
-  const filteredItems = items.filter((item) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const match = item.slug.toLowerCase().includes(q) || item.originalUrl.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-
-    const isExpired = item.expiresAt && new Date(item.expiresAt) <= new Date();
-    if (statusFilter === 'active') {
-      if (!item.isActive || isExpired) return false;
-    } else if (statusFilter === 'inactive') {
-      if (item.isActive || isExpired) return false;
-    } else if (statusFilter === 'expired') {
-      if (!isExpired) return false;
-    }
-
-    if (dateFilter) {
-      const itemDate = new Date(item.createdAt);
-      const year = itemDate.getFullYear();
-      const month = String(itemDate.getMonth() + 1).padStart(2, '0');
-      const day = String(itemDate.getDate()).padStart(2, '0');
-      const localCreatedDate = `${year}-${month}-${day}`;
-
-      if (localCreatedDate !== dateFilter) return false;
-    }
-
-    return true;
-  });
+  const filteredItems = items;
 
   const totalClicksAll = items.reduce((acc, curr) => acc + curr.totalClicks, 0);
   const activeCount = items.filter((l) => l.isActive).length;
@@ -260,16 +309,21 @@ export const Dashboard = ({ onSelectStats }) => {
         </div>
 
         {items.length > 0 && (
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={handleClearAll}
-            icon={<Trash2 size={14} />}
-            tabIndex={10}
-            title="Excluir todo o histórico"
-          >
-            Limpar Histórico
-          </Button>
+          <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+            <Button variant="secondary" size="sm" onClick={handleExportCsv} icon={<Download size={14} />}>
+              Exportar CSV
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleClearAll}
+              icon={<Trash2 size={14} />}
+              tabIndex={10}
+              title="Excluir todo o histórico"
+            >
+              Limpar Histórico
+            </Button>
+          </div>
         )}
       </div>
 
@@ -343,11 +397,29 @@ export const Dashboard = ({ onSelectStats }) => {
                 />
               </div>
 
-              {(searchQuery || statusFilter !== 'all' || dateFilter) && (
+              <div className="filter-item-folder">
+                <Input
+                  placeholder="Filtrar por pasta..."
+                  value={folderFilter}
+                  onChange={(e) => setFolderFilter(e.target.value)}
+                  style={{ padding: 'var(--space-2) var(--space-3)', fontSize: '0.825rem' }}
+                />
+              </div>
+
+              <div className="filter-item-tag">
+                <Input
+                  placeholder="Filtrar por etiqueta..."
+                  value={tagFilter}
+                  onChange={(e) => setTagFilter(e.target.value)}
+                  style={{ padding: 'var(--space-2) var(--space-3)', fontSize: '0.825rem' }}
+                />
+              </div>
+
+              {(searchQuery || statusFilter !== 'all' || dateFilter || folderFilter || tagFilter) && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => { setSearchQuery(''); setStatusFilter('all'); setDateFilter(''); }}
+                  onClick={() => { setSearchQuery(''); setStatusFilter('all'); setDateFilter(''); setFolderFilter(''); setTagFilter(''); }}
                   tabIndex={8}
                   title="Limpar todos os filtros"
                   icon={<FilterX size={14} />}
@@ -387,9 +459,9 @@ export const Dashboard = ({ onSelectStats }) => {
               </thead>
               <tbody>
                 {filteredItems.map((item, index) => {
-                  const shortUrl = getFullShortUrl(item.slug);
+                  const shortUrl = getShortUrl(item);
                   const isExpired = item.expiresAt && new Date(item.expiresAt) <= new Date();
-                  const tabBase = 11 + index * 6;
+                  const tabBase = 11 + index * 9;
 
                   return (
                     <tr
@@ -407,7 +479,7 @@ export const Dashboard = ({ onSelectStats }) => {
                           tabIndex={tabBase}
                           style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--color-accent)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                         >
-                          /r/{item.slug}
+                          {item.customDomain ? `${item.customDomain}/${item.slug}` : `/r/${item.slug}`}
                           <ExternalLink size={12} />
                         </a>
                       </td>
@@ -416,6 +488,13 @@ export const Dashboard = ({ onSelectStats }) => {
                         <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--color-text-secondary)' }} title={item.originalUrl}>
                           {item.originalUrl}
                         </div>
+                        {(item.folder || item.tags?.length > 0) && (
+                          <div className="link-metadata">
+                            {item.folder && <span>📁 {item.folder}</span>}
+                            {item.customDomain && <span>🌐 {item.customDomain}</span>}
+                            {item.tags?.map((tag) => <span key={tag}>#{tag}</span>)}
+                          </div>
+                        )}
                       </td>
 
                       <td style={{ padding: 'var(--space-3) var(--space-2)' }}>
@@ -471,10 +550,19 @@ export const Dashboard = ({ onSelectStats }) => {
                             style={{ padding: '4px 8px' }}
                           />
                           <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setQrLink(item)}
+                            tabIndex={tabBase + 3}
+                            icon={<QrCode size={14} />}
+                            title="Exibir ou baixar QR Code"
+                            style={{ padding: '4px 8px' }}
+                          />
+                          <Button
                             variant="secondary"
                             size="sm"
                             onClick={() => onSelectStats(item.slug)}
-                            tabIndex={tabBase + 3}
+                            tabIndex={tabBase + 4}
                             icon={<BarChart2 size={14} />}
                             title="Ver Analíticas de Cliques"
                             style={{ padding: '4px 8px' }}
@@ -484,7 +572,7 @@ export const Dashboard = ({ onSelectStats }) => {
                               variant="secondary"
                               size="sm"
                               onClick={() => handleUpdateExpiration(item.slug, true, item.expiresAt)}
-                              tabIndex={tabBase + 4}
+                              tabIndex={tabBase + 5}
                               icon={<RotateCcw size={14} style={{ color: 'var(--color-success)' }} />}
                               title="Reativar link expirado e definir nova validade"
                               style={{ padding: '4px 8px' }}
@@ -495,7 +583,7 @@ export const Dashboard = ({ onSelectStats }) => {
                                 variant={item.isActive ? 'ghost' : 'secondary'}
                                 size="sm"
                                 onClick={() => handleToggleActive(item.slug, item.isActive)}
-                                tabIndex={tabBase + 4}
+                                tabIndex={tabBase + 5}
                                 icon={<Power size={14} style={{ color: item.isActive ? 'var(--color-text-muted)' : 'var(--color-success)' }} />}
                                 title={item.isActive ? 'Desativar link' : 'Ativar link'}
                                 style={{ padding: '4px 8px' }}
@@ -504,7 +592,7 @@ export const Dashboard = ({ onSelectStats }) => {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleUpdateExpiration(item.slug, false, item.expiresAt)}
-                                tabIndex={tabBase + 5}
+                                tabIndex={tabBase + 6}
                                 icon={<Clock size={14} />}
                                 title="Editar validade / expiração deste link"
                                 style={{ padding: '4px 8px' }}
@@ -512,10 +600,19 @@ export const Dashboard = ({ onSelectStats }) => {
                             </>
                           )}
                           <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleEditMetadata(item)}
+                            tabIndex={tabBase + 7}
+                            icon={<FolderPen size={14} />}
+                            title="Editar pasta e etiquetas"
+                            style={{ padding: '4px 8px' }}
+                          />
+                          <Button
                             variant="danger"
                             size="sm"
                             onClick={() => handleDeleteOne(item.slug)}
-                            tabIndex={tabBase + 6}
+                            tabIndex={tabBase + 8}
                             icon={<Trash2 size={14} />}
                             title="Excluir link do histórico"
                             style={{ padding: '4px 8px' }}
@@ -558,6 +655,7 @@ export const Dashboard = ({ onSelectStats }) => {
           </div>
         )}
       </Card>
+      {qrLink && <QrCodeDialog link={qrLink} onClose={() => setQrLink(null)} />}
     </div>
   );
 };

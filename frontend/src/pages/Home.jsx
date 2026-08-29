@@ -1,22 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { Link2, Copy, Check, ExternalLink, Globe, Calendar, Tag, ArrowRight, Clock } from 'lucide-react';
+import { Link2, Copy, Check, ExternalLink, Globe, Calendar, Tag, ArrowRight, Clock, Folder, QrCode } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { getShortUrl } from '../lib/linkUrls.js';
 import { Button } from '../components/Button.jsx';
 import { Input } from '../components/Input.jsx';
 import { Card } from '../components/Card.jsx';
 import { PulseLoader } from '../components/PulseLoader.jsx';
+import { QrCodeDialog } from '../components/QrCodeDialog.jsx';
 import { showToast } from '../lib/swal.js';
 
 export const Home = ({ onLinkCreated, onViewDashboard }) => {
   const [originalUrl, setOriginalUrl] = useState('');
   const [customSlug, setCustomSlug] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
+  const [folder, setFolder] = useState('');
+  const [tags, setTags] = useState('');
+  const [customDomain, setCustomDomain] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [createdLink, setCreatedLink] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [showQrCode, setShowQrCode] = useState(false);
 
   const [recent, setRecent] = useState(null);
   const [recentLoading, setRecentLoading] = useState(true);
@@ -49,7 +55,10 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
       const payload = {
         originalUrl: originalUrl.trim(),
         customSlug: customSlug.trim() || undefined,
-        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : undefined
+        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : undefined,
+        folder: folder.trim() || undefined,
+        tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+        customDomain: customDomain.trim() || undefined
       };
 
       const result = await api.createLink(payload);
@@ -57,6 +66,10 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
       setOriginalUrl('');
       setCustomSlug('');
       setExpiresAt('');
+      setFolder('');
+      setTags('');
+      setCustomDomain('');
+      setShowQrCode(false);
       setShowAdvanced(false);
       loadRecent();
       showToast({ title: 'Link encurtado com sucesso!', icon: 'success' });
@@ -68,13 +81,15 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
     }
   };
 
-  const getFullShortUrl = (slug) => `${window.location.origin}/r/${slug}`;
-
-  const copyToClipboard = (url) => {
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    showToast({ title: 'Copiado para a área de transferência', icon: 'success' });
-    setTimeout(() => setCopied(false), 2000);
+  const copyToClipboard = async (url) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      showToast({ title: 'Copiado para a área de transferência', icon: 'success' });
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast({ title: 'Não foi possível copiar automaticamente', icon: 'error' });
+    }
   };
 
   return (
@@ -134,7 +149,7 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
                   gap: 'var(--space-1)'
                 }}
               >
-                {showAdvanced ? '− Ocultar opções' : '+ Slug personalizado ou expiração'}
+                {showAdvanced ? '− Ocultar opções' : '+ Personalizar slug, validade e organização'}
               </button>
             </div>
 
@@ -154,6 +169,31 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
                   onChange={(e) => setExpiresAt(e.target.value)}
                   icon={<Calendar size={16} />}
                 />
+                <Input
+                  label="Pasta (opcional)"
+                  placeholder="Campanhas"
+                  value={folder}
+                  onChange={(e) => setFolder(e.target.value)}
+                  icon={<Folder size={16} />}
+                  maxLength={80}
+                />
+                <Input
+                  label="Etiquetas (opcional)"
+                  placeholder="social, lançamento"
+                  value={tags}
+                  onChange={(e) => setTags(e.target.value)}
+                  icon={<Tag size={16} />}
+                  hint="Separe por vírgulas. Até 8 etiquetas."
+                />
+                <Input
+                  label="Domínio personalizado (opcional)"
+                  placeholder="go.seudominio.com"
+                  value={customDomain}
+                  onChange={(e) => setCustomDomain(e.target.value)}
+                  icon={<Globe size={16} />}
+                  maxLength={253}
+                  hint="Precisa estar autorizado no servidor e com DNS/TLS configurado."
+                />
               </div>
             )}
 
@@ -171,22 +211,30 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
               </span>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
                 <a
-                  href={getFullShortUrl(createdLink.slug)}
+                  href={getShortUrl(createdLink)}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--color-text-primary)', fontFamily: 'var(--font-mono)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}
                 >
-                  {getFullShortUrl(createdLink.slug)}
+                  {getShortUrl(createdLink)}
                   <ExternalLink size={16} style={{ color: 'var(--color-accent)' }} />
                 </a>
                 <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => copyToClipboard(getFullShortUrl(createdLink.slug))}
+                    onClick={() => copyToClipboard(getShortUrl(createdLink))}
                     icon={copied ? <Check size={16} /> : <Copy size={16} />}
                   >
                     {copied ? 'Copiado' : 'Copiar'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowQrCode((visible) => !visible)}
+                    icon={<QrCode size={16} />}
+                  >
+                    QR Code
                   </Button>
                   {onViewDashboard && (
                     <Button variant="secondary" size="sm" onClick={onViewDashboard} icon={<ArrowRight size={16} />}>
@@ -195,6 +243,9 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
                   )}
                 </div>
               </div>
+              {showQrCode && (
+                <QrCodeDialog link={createdLink} onClose={() => setShowQrCode(false)} />
+              )}
             </div>
           )}
         </Card>
@@ -234,12 +285,12 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
                 >
                   <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                     <a
-                      href={getFullShortUrl(item.slug)}
+                      href={getShortUrl(item)}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-accent)', textDecoration: 'none', fontSize: '0.9rem' }}
                     >
-                      /r/{item.slug}
+                      {item.customDomain ? `${item.customDomain}/${item.slug}` : `/r/${item.slug}`}
                     </a>
                     <span style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={item.originalUrl}>
                       {item.originalUrl}

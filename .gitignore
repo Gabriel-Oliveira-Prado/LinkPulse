@@ -17,11 +17,31 @@ build/
 *.db-journal
 *.db-wal
 *.db-shm
+.linkpulse/
 
 # Secrets & Local Configurations
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 appsettings.Local.json
 appsettings.*.Secrets.json
 appsettings.Production.json
+appsettings.Staging.Local.json
+secrets.json
+**/secrets/
+**/private/
+*.pem
+*.key
+*.pfx
+*.p12
+*.cer
+*.der
+*.snk
+.npmrc
+.yarnrc.yml
 
 # Node dependencies
 node_modules/

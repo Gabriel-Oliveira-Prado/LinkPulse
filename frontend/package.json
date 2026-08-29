@@ -10,10 +10,12 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "node --test vite.config.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
     "lucide-react": "^1.26.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "recharts": "^3.10.0",
