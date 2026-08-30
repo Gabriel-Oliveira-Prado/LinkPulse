@@ -55,8 +55,11 @@ export const App = () => {
   const [activeTab, setActiveTab] = useState(pageFromPath);
   const [selectedSlug, setSelectedSlug] = useState(null);
   const [sessionState, setSessionState] = useState('checking');
-  const [session, setSession] = useState({ isGuest: true, username: null });
-  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+  const [session, setSession] = useState({ isGuest: true, email: null });
+  const [passwordResetToken, setPasswordResetToken] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get('resetToken') || '');
+  const [accountDialogOpen, setAccountDialogOpen] = useState(() => Boolean(
+    new URLSearchParams(window.location.hash.slice(1)).get('resetToken')));
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
 
   useEffect(() => {
@@ -131,7 +134,19 @@ export const App = () => {
   const handleAccountAuthenticated = async () => {
     const currentSession = await api.getSession();
     setSession(currentSession);
+    if (passwordResetToken) {
+      setPasswordResetToken('');
+      window.history.replaceState({}, '', '/');
+    }
     navigateTo('home');
+  };
+
+  const closeAccountDialog = () => {
+    setAccountDialogOpen(false);
+    if (passwordResetToken) {
+      setPasswordResetToken('');
+      window.history.replaceState({}, '', '/');
+    }
   };
 
   const handleLogout = async () => {
@@ -232,9 +247,9 @@ export const App = () => {
                     size="sm"
                     icon={<Settings size={15} />}
                     onClick={() => setAccountSettingsOpen(true)}
-                    title={`Configurações de ${session.username}`}
+                    title={`Configurações de ${session.email}`}
                   >
-                    <span className="account-menu__username">{session.username}</span>
+                    <span className="account-menu__username">{session.email}</span>
                   </Button>
                   <Button
                     variant="ghost"
@@ -299,13 +314,14 @@ export const App = () => {
 
       {accountDialogOpen && (
         <AccountDialog
-          onClose={() => setAccountDialogOpen(false)}
+          onClose={closeAccountDialog}
           onAuthenticated={handleAccountAuthenticated}
+          resetToken={passwordResetToken}
         />
       )}
       {accountSettingsOpen && !session.isGuest && (
         <AccountSettingsDialog
-          username={session.username}
+          email={session.email}
           onClose={() => setAccountSettingsOpen(false)}
           onSessionChanged={handleAccountAuthenticated}
         />

@@ -5,8 +5,8 @@ using System.Threading.Channels;
 
 namespace LinkPulse.Server.Services;
 
-/* PendingClicks é a fonte durável; o canal apenas sinaliza o processador. */
-public sealed class ClickQueue(ILogger<ClickQueue> logger)
+/* CliquesPendentes é a fonte durável; o canal apenas sinaliza o processador. */
+public sealed class FilaCliques(ILogger<FilaCliques> logger)
 {
     private readonly Channel<byte> _signal = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
     {
@@ -15,36 +15,36 @@ public sealed class ClickQueue(ILogger<ClickQueue> logger)
         FullMode = BoundedChannelFullMode.Wait
     });
 
-    internal ChannelReader<byte> Reader => _signal.Reader;
+    internal ChannelReader<byte> Leitor => _signal.Reader;
 
-    public async Task<bool> EnqueueAsync(
+    public async Task<bool> EnfileirarAsync(
         LinkPulseDbContext db,
-        PendingClick click,
+        CliquePendente click,
         CancellationToken cancellationToken)
     {
         try
         {
-            db.PendingClicks.Add(click);
+            db.CliquesPendentes.Add(click);
             await db.SaveChangesAsync(cancellationToken);
-            Signal();
+            Sinalizar();
             return true;
         }
         catch (Exception exception) when (exception is DbUpdateException or OperationCanceledException)
         {
-            logger.LogError(exception, "Não foi possível persistir o clique {ClickId} na caixa de saída.", click.Id);
+            logger.LogError(exception, "Não foi possível persistir o clique {IdClique} na caixa de saída.", click.Id);
             return false;
         }
     }
 
-    public bool Signal() => _signal.Writer.TryWrite(0);
+    public bool Sinalizar() => _signal.Writer.TryWrite(0);
 
-    public void Complete() => _signal.Writer.TryComplete();
+    public void Concluir() => _signal.Writer.TryComplete();
 }
 
-public sealed class ClickProcessorBackgroundService(
-    ClickQueue queue,
+public sealed class ProcessadorCliquesBackgroundService(
+    FilaCliques fila,
     IServiceScopeFactory scopeFactory,
-    ILogger<ClickProcessorBackgroundService> logger) : BackgroundService
+    ILogger<ProcessadorCliquesBackgroundService> logger) : BackgroundService
 {
     private const int BatchSize = 100;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
@@ -55,7 +55,7 @@ public sealed class ClickProcessorBackgroundService(
         {
             try
             {
-                while (await PersistNextBatchAsync(stoppingToken))
+                while (await PersistirProximoLoteAsync(stoppingToken))
                 {
                 }
 
@@ -63,8 +63,8 @@ public sealed class ClickProcessorBackgroundService(
                 timeout.CancelAfter(PollInterval);
                 try
                 {
-                    await queue.Reader.ReadAsync(timeout.Token);
-                    while (queue.Reader.TryRead(out _))
+                    await fila.Leitor.ReadAsync(timeout.Token);
+                    while (fila.Leitor.TryRead(out _))
                     {
                     }
                 }
@@ -87,16 +87,16 @@ public sealed class ClickProcessorBackgroundService(
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        queue.Complete();
+        fila.Concluir();
         await base.StopAsync(cancellationToken);
     }
 
-    private async Task<bool> PersistNextBatchAsync(CancellationToken cancellationToken)
+    private async Task<bool> PersistirProximoLoteAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
-        var pending = await db.PendingClicks
-            .OrderBy(click => click.Timestamp)
+        var pending = await db.CliquesPendentes
+            .OrderBy(click => click.RegistradoEm)
             .Take(BatchSize)
             .ToListAsync(cancellationToken);
 
@@ -104,17 +104,16 @@ public sealed class ClickProcessorBackgroundService(
             return false;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        db.Clicks.AddRange(pending.Select(click => new Click
+        db.Cliques.AddRange(pending.Select(click => new Clique
         {
             Id = click.Id,
-            LinkId = click.LinkId,
-            Timestamp = click.Timestamp,
-            Referrer = click.Referrer,
-            UserAgent = click.UserAgent,
-            DeviceType = click.DeviceType,
-            AccessSource = click.AccessSource
+            IdLink = click.IdLink,
+            RegistradoEm = click.RegistradoEm,
+            Referenciador = click.Referenciador,
+            TipoDispositivo = click.TipoDispositivo,
+            OrigemAcesso = click.OrigemAcesso
         }));
-        db.PendingClicks.RemoveRange(pending);
+        db.CliquesPendentes.RemoveRange(pending);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return pending.Count == BatchSize;

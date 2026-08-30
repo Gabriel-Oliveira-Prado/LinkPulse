@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\LinkPulse.Migrator\LinkPulse.Migrator.csproj" />
     <ProjectReference Include="..\LinkPulse.Server\LinkPulse.Server.csproj" />
   </ItemGroup>
 

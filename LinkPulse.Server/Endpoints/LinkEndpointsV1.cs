@@ -23,8 +23,8 @@ public static class LinkEndpointsV1
             .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy);
 
         group.MapPost("/links", async Task<IResult> (
-            CreateLinkRequest request,
-            IValidator<CreateLinkRequest> validator,
+            CriarLinkRequest request,
+            IValidator<CriarLinkRequest> validator,
             LinkPulseDbContext db,
             IConfiguration configuration,
             ClaimsPrincipal user,
@@ -35,13 +35,13 @@ public static class LinkEndpointsV1
             if (!validationResult.IsValid)
                 return Results.ValidationProblem(validationResult.ToDictionary());
 
-            if (!TryNormalizeAllowedCustomDomain(request.CustomDomain, configuration, out string? customDomain))
-                return CustomDomainNotAllowed(request.CustomDomain);
+            if (!TryNormalizeAllowedCustomDomain(request.DominioPersonalizado, configuration, out string? customDomain))
+                return CustomDomainNotAllowed(request.DominioPersonalizado);
 
-            string normalizedUrl = UrlSecurityValidator.NormalizeUrl(request.OriginalUrl);
-            string? customSlug = request.CustomSlug?.Trim();
+            string normalizedUrl = UrlSecurityValidator.NormalizeUrl(request.UrlOriginal);
+            string? customSlug = request.CodigoPersonalizado?.Trim();
 
-            if (customSlug is not null && await db.Links.AnyAsync(l => l.Slug == customSlug, cancellationToken))
+            if (customSlug is not null && await db.LinksEncurtados.AnyAsync(l => l.Codigo == customSlug, cancellationToken))
                 return SlugConflict(customSlug);
 
             const int maximumAttempts = 10;
@@ -50,26 +50,27 @@ public static class LinkEndpointsV1
             for (int attempt = 0; attempt < attempts; attempt++)
             {
                 string slug = customSlug ?? SlugGenerator.Generate(7);
-                var link = new Link
+                var link = new LinkEncurtado
                 {
                     Id = Guid.NewGuid(),
-                    OwnerId = ownerId,
-                    Slug = slug,
-                    OriginalUrl = normalizedUrl,
-                    CustomDomain = customDomain,
-                    Folder = NormalizeFolder(request.Folder),
-                    Tags = SerializeTags(request.Tags),
-                    CreatedAt = DateTimeOffset.UtcNow,
-                    ExpiresAt = request.ExpiresAt,
-                    IsActive = true
+                    IdUsuario = AnonymousSessionDefaults.GetAccountId(user),
+                    IdProprietario = ownerId,
+                    Codigo = slug,
+                    UrlOriginal = normalizedUrl,
+                    DominioPersonalizado = customDomain,
+                    Pasta = NormalizeFolder(request.Pasta),
+                    Etiquetas = SerializeTags(request.Etiquetas),
+                    CriadoEm = DateTimeOffset.UtcNow,
+                    ExpiraEm = request.ExpiraEm,
+                    Ativo = true
                 };
 
-                db.Links.Add(link);
+                db.LinksEncurtados.Add(link);
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);
                     return Results.Created(
-                        $"/api/v1/links/{link.Slug}/stats",
+                        $"/api/v1/links/{link.Codigo}/stats",
                         ToDto(link, totalClicks: 0));
                 }
                 catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
@@ -105,35 +106,35 @@ public static class LinkEndpointsV1
             pageSize = Math.Clamp(pageSize, 1, 50);
 
             string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
-            var query = db.Links.AsNoTracking().Where(link => link.OwnerId == ownerId);
+            var query = db.LinksEncurtados.AsNoTracking().Where(link => link.IdProprietario == ownerId);
             if (!string.IsNullOrWhiteSpace(search))
             {
                 string pattern = $"%{search.Trim()}%";
                 query = query.Where(link =>
-                    EF.Functions.Like(link.Slug, pattern) ||
-                    EF.Functions.Like(link.OriginalUrl, pattern));
+                    EF.Functions.Like(link.Codigo, pattern) ||
+                    EF.Functions.Like(link.UrlOriginal, pattern));
             }
             if (!string.IsNullOrWhiteSpace(folder))
-                query = query.Where(link => link.Folder == folder.Trim());
+                query = query.Where(link => link.Pasta == folder.Trim());
             if (!string.IsNullOrWhiteSpace(tag))
             {
                 string tagToken = $"|{NormalizeTag(tag)}|";
-                query = query.Where(link => link.Tags.Contains(tagToken));
+                query = query.Where(link => link.Etiquetas.Contains(tagToken));
             }
 
             var now = DateTimeOffset.UtcNow;
             query = status?.ToLowerInvariant() switch
             {
-                "active" => query.Where(link => link.IsActive && (link.ExpiresAt == null || link.ExpiresAt > now)),
-                "inactive" => query.Where(link => !link.IsActive),
-                "expired" => query.Where(link => link.ExpiresAt != null && link.ExpiresAt <= now),
+                "active" => query.Where(link => link.Ativo && (link.ExpiraEm == null || link.ExpiraEm > now)),
+                "inactive" => query.Where(link => !link.Ativo),
+                "expired" => query.Where(link => link.ExpiraEm != null && link.ExpiraEm <= now),
                 _ => query
             };
             if (createdOn is { } createdDate)
             {
                 var start = new DateTimeOffset(createdDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
                 var end = start.AddDays(1);
-                query = query.Where(link => link.CreatedAt >= start && link.CreatedAt < end);
+                query = query.Where(link => link.CriadoEm >= start && link.CriadoEm < end);
             }
             int totalCount = await query.CountAsync(cancellationToken);
             int totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
@@ -142,39 +143,39 @@ public static class LinkEndpointsV1
             var pageItems = offset > int.MaxValue
                 ? []
                 : await query
-                    .OrderByDescending(l => l.CreatedAt)
+                    .OrderByDescending(l => l.CriadoEm)
                     .Skip((int)offset)
                     .Take(pageSize)
                     .Select(l => new
                     {
                         l.Id,
-                        l.Slug,
-                        l.OriginalUrl,
-                        l.CreatedAt,
-                        l.ExpiresAt,
-                        l.IsActive,
-                        TotalClicks = l.Clicks.Count(),
-                        l.Folder,
-                        l.Tags,
-                        l.CustomDomain
+                        l.Codigo,
+                        l.UrlOriginal,
+                        l.CriadoEm,
+                        l.ExpiraEm,
+                        l.Ativo,
+                        TotalCliques = l.Cliques.Count(),
+                        l.Pasta,
+                        l.Etiquetas,
+                        l.DominioPersonalizado
                     })
                     .ToListAsync(cancellationToken);
 
-            List<LinkDto> items = pageItems
-                .Select(link => new LinkDto(
+            List<LinkEncurtadoDto> items = pageItems
+                .Select(link => new LinkEncurtadoDto(
                     link.Id,
-                    link.Slug,
-                    link.OriginalUrl,
-                    link.CreatedAt,
-                    link.ExpiresAt,
-                    link.IsActive,
-                    link.TotalClicks,
-                    link.Folder,
-                    DeserializeTags(link.Tags),
-                    link.CustomDomain))
+                    link.Codigo,
+                    link.UrlOriginal,
+                    link.CriadoEm,
+                    link.ExpiraEm,
+                    link.Ativo,
+                    link.TotalCliques,
+                    link.Pasta,
+                    DeserializeTags(link.Etiquetas),
+                    link.DominioPersonalizado))
                 .ToList();
 
-            return Results.Ok(new PagedResult<LinkDto>(items, totalCount, page, pageSize, totalPages));
+            return Results.Ok(new ResultadoPaginado<LinkEncurtadoDto>(items, totalCount, page, pageSize, totalPages));
         })
         .RequireRateLimiting("ApiManagementPolicy")
         .WithName("v1_GetLinks")
@@ -186,21 +187,21 @@ public static class LinkEndpointsV1
             CancellationToken cancellationToken) =>
         {
             string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
-            var links = await db.Links
+            var links = await db.LinksEncurtados
                 .AsNoTracking()
-                .Where(link => link.OwnerId == ownerId)
-                .OrderByDescending(link => link.CreatedAt)
+                .Where(link => link.IdProprietario == ownerId)
+                .OrderByDescending(link => link.CriadoEm)
                 .Select(link => new
                 {
-                    link.Slug,
-                    link.OriginalUrl,
-                    link.Folder,
-                    link.Tags,
-                    link.CustomDomain,
-                    link.CreatedAt,
-                    link.ExpiresAt,
-                    link.IsActive,
-                    TotalClicks = link.Clicks.Count()
+                    link.Codigo,
+                    link.UrlOriginal,
+                    link.Pasta,
+                    link.Etiquetas,
+                    link.DominioPersonalizado,
+                    link.CriadoEm,
+                    link.ExpiraEm,
+                    link.Ativo,
+                    TotalCliques = link.Cliques.Count()
                 })
                 .ToListAsync(cancellationToken);
 
@@ -208,15 +209,15 @@ public static class LinkEndpointsV1
             foreach (var link in links)
             {
                 csv.AppendJoin(',',
-                    EscapeCsv(link.Slug),
-                    EscapeCsv(link.OriginalUrl),
-                    EscapeCsv(link.Folder ?? string.Empty),
-                    EscapeCsv(string.Join(';', DeserializeTags(link.Tags))),
-                    EscapeCsv(link.CustomDomain ?? string.Empty),
-                    EscapeCsv(link.CreatedAt.ToString("O")),
-                    EscapeCsv(link.ExpiresAt?.ToString("O") ?? string.Empty),
-                    link.IsActive ? "true" : "false",
-                    link.TotalClicks.ToString());
+                    EscapeCsv(link.Codigo),
+                    EscapeCsv(link.UrlOriginal),
+                    EscapeCsv(link.Pasta ?? string.Empty),
+                    EscapeCsv(string.Join(';', DeserializeTags(link.Etiquetas))),
+                    EscapeCsv(link.DominioPersonalizado ?? string.Empty),
+                    EscapeCsv(link.CriadoEm.ToString("O")),
+                    EscapeCsv(link.ExpiraEm?.ToString("O") ?? string.Empty),
+                    link.Ativo ? "true" : "false",
+                    link.TotalCliques.ToString());
                 csv.Append("\r\n");
             }
 
@@ -241,41 +242,39 @@ public static class LinkEndpointsV1
             days = days is 0 or 7 or 30 or 90 or 180 ? days : 30;
             bool allAvailableHistory = days == 0;
             int analyticsRetentionDays = Math.Clamp(
-                configuration.GetValue<int?>("Privacy:AnalyticsRetentionDays") ?? 180,
+                ConfiguracaoPrivacidade.DiasRetencaoAnalytics(configuration),
                 1,
                 3650);
             string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
-            bool analyticsRetentionUnlimited = await db.Accounts
+            bool analyticsRetentionUnlimited = AnonymousSessionDefaults.GetAccountId(user) is not null;
+            var link = await db.LinksEncurtados
                 .AsNoTracking()
-                .AnyAsync(account => account.OwnerId == ownerId, cancellationToken);
-            var link = await db.Links
-                .AsNoTracking()
-                .Where(l => l.Slug == slug && l.OwnerId == ownerId)
+                .Where(l => l.Codigo == slug && l.IdProprietario == ownerId)
                 .Select(l => new
                 {
                     l.Id,
-                    l.Slug,
-                    l.OriginalUrl,
-                    l.CreatedAt,
-                    l.ExpiresAt,
-                    l.IsActive,
-                    l.Folder,
-                    l.Tags,
-                    l.CustomDomain
+                    l.Codigo,
+                    l.UrlOriginal,
+                    l.CriadoEm,
+                    l.ExpiraEm,
+                    l.Ativo,
+                    l.Pasta,
+                    l.Etiquetas,
+                    l.DominioPersonalizado
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (link is null)
                 return Results.NotFound();
 
-            var clickQuery = db.Clicks.AsNoTracking().Where(c => c.LinkId == link.Id);
+            var clickQuery = db.Cliques.AsNoTracking().Where(c => c.IdLink == link.Id);
             int totalClicks = await clickQuery.CountAsync(cancellationToken);
 
             var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
             var tomorrow = today.AddDays(1);
             DateTimeOffset? oldestClick = await clickQuery
-                .OrderBy(click => click.Timestamp)
-                .Select(click => (DateTimeOffset?)click.Timestamp)
+                .OrderBy(click => click.RegistradoEm)
+                .Select(click => (DateTimeOffset?)click.RegistradoEm)
                 .FirstOrDefaultAsync(cancellationToken);
             var availableFrom = oldestClick is { } oldest
                 ? new DateTimeOffset(oldest.UtcDateTime.Date, TimeSpan.Zero)
@@ -295,8 +294,8 @@ public static class LinkEndpointsV1
             var previousPeriodStart = currentPeriodStart.AddDays(-periodDays);
             var queryStart = allAvailableHistory ? currentPeriodStart : previousPeriodStart;
             var recentTimestamps = await clickQuery
-                .Where(c => c.Timestamp >= queryStart && c.Timestamp < tomorrow)
-                .Select(c => c.Timestamp)
+                .Where(c => c.RegistradoEm >= queryStart && c.RegistradoEm < tomorrow)
+                .Select(c => c.RegistradoEm)
                 .ToListAsync(cancellationToken);
 
             var currentTimestamps = recentTimestamps
@@ -316,44 +315,44 @@ public static class LinkEndpointsV1
 
             var clicksByDay = Enumerable.Range(0, periodDays)
                 .Select(day => today.AddDays(-(periodDays - 1) + day).ToString("yyyy-MM-dd"))
-                .Select(date => new ClickByDayDto(date, countsByDay.GetValueOrDefault(date)))
+                .Select(date => new CliquesPorDiaDto(date, countsByDay.GetValueOrDefault(date)))
                 .ToList();
 
             var periodQuery = clickQuery
-                .Where(c => c.Timestamp >= currentPeriodStart && c.Timestamp < tomorrow);
+                .Where(c => c.RegistradoEm >= currentPeriodStart && c.RegistradoEm < tomorrow);
 
             var topReferrers = await periodQuery
-                .GroupBy(c => c.Referrer ?? "Direto / Desconhecido")
+                .GroupBy(c => c.Referenciador ?? "Direto / Desconhecido")
                 .OrderByDescending(grouping => grouping.Count())
                 .Take(5)
-                .Select(grouping => new ReferrerDto(grouping.Key, grouping.Count()))
+                .Select(grouping => new ReferenciadorDto(grouping.Key, grouping.Count()))
                 .ToListAsync(cancellationToken);
 
             var deviceBreakdown = await periodQuery
-                .GroupBy(c => c.DeviceType ?? "Desconhecido")
+                .GroupBy(c => c.TipoDispositivo ?? "Desconhecido")
                 .OrderByDescending(grouping => grouping.Count())
-                .Select(grouping => new DeviceBreakdownDto(grouping.Key, grouping.Count()))
+                .Select(grouping => new DistribuicaoDispositivoDto(grouping.Key, grouping.Count()))
                 .ToListAsync(cancellationToken);
 
             var accessSourceBreakdown = await periodQuery
-                .GroupBy(c => c.AccessSource == "qr" ? "qr" : "direct")
+                .GroupBy(c => c.OrigemAcesso == "qr" ? "qr" : "direct")
                 .OrderByDescending(grouping => grouping.Count())
-                .Select(grouping => new AccessSourceBreakdownDto(grouping.Key, grouping.Count()))
+                .Select(grouping => new DistribuicaoOrigemAcessoDto(grouping.Key, grouping.Count()))
                 .ToListAsync(cancellationToken);
 
             var qrDeviceBreakdown = await periodQuery
-                .Where(c => c.AccessSource == "qr")
-                .GroupBy(c => c.DeviceType ?? "Desconhecido")
+                .Where(c => c.OrigemAcesso == "qr")
+                .GroupBy(c => c.TipoDispositivo ?? "Desconhecido")
                 .OrderByDescending(grouping => grouping.Count())
-                .Select(grouping => new DeviceBreakdownDto(grouping.Key, grouping.Count()))
+                .Select(grouping => new DistribuicaoDispositivoDto(grouping.Key, grouping.Count()))
                 .ToListAsync(cancellationToken);
 
-            return Results.Ok(new LinkStatsDto(
-                link.Slug,
-                link.OriginalUrl,
-                link.CreatedAt,
-                link.ExpiresAt,
-                link.IsActive,
+            return Results.Ok(new EstatisticasLinkDto(
+                link.Codigo,
+                link.UrlOriginal,
+                link.CriadoEm,
+                link.ExpiraEm,
+                link.Ativo,
                 totalClicks,
                 periodDays,
                 allAvailableHistory,
@@ -363,9 +362,9 @@ public static class LinkEndpointsV1
                 periodClicks,
                 previousPeriodClicks,
                 changePercentage,
-                link.Folder,
-                DeserializeTags(link.Tags),
-                link.CustomDomain,
+                link.Pasta,
+                DeserializeTags(link.Etiquetas),
+                link.DominioPersonalizado,
                 clicksByDay,
                 topReferrers,
                 deviceBreakdown,
@@ -384,17 +383,17 @@ public static class LinkEndpointsV1
             CancellationToken cancellationToken) =>
         {
             string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
-            var link = await db.Links.FirstOrDefaultAsync(
-                l => l.Slug == slug && l.OwnerId == ownerId,
+            var link = await db.LinksEncurtados.FirstOrDefaultAsync(
+                l => l.Codigo == slug && l.IdProprietario == ownerId,
                 cancellationToken);
             if (link is null)
                 return Results.NotFound();
 
-            link.IsActive = !link.IsActive;
+            link.Ativo = !link.Ativo;
             await db.SaveChangesAsync(cancellationToken);
             await cache.RemoveAsync(slug);
 
-            int totalClicks = await db.Clicks.CountAsync(c => c.LinkId == link.Id, cancellationToken);
+            int totalClicks = await db.Cliques.CountAsync(c => c.IdLink == link.Id, cancellationToken);
             return Results.Ok(ToDto(link, totalClicks));
         })
         .RequireRateLimiting("ApiManagementPolicy")
@@ -403,20 +402,20 @@ public static class LinkEndpointsV1
 
         group.MapPatch("/links/{slug}/expiration", async Task<IResult> (
             string slug,
-            UpdateExpirationRequest request,
+            AtualizarExpiracaoRequest request,
             LinkPulseDbContext db,
             LinkCache cache,
             ClaimsPrincipal user,
             CancellationToken cancellationToken) =>
         {
             string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
-            var link = await db.Links.FirstOrDefaultAsync(
-                l => l.Slug == slug && l.OwnerId == ownerId,
+            var link = await db.LinksEncurtados.FirstOrDefaultAsync(
+                l => l.Codigo == slug && l.IdProprietario == ownerId,
                 cancellationToken);
             if (link is null)
                 return Results.NotFound();
 
-            if (request.ExpiresAt is { } expiresAt && expiresAt <= DateTimeOffset.UtcNow)
+            if (request.ExpiraEm is { } expiresAt && expiresAt <= DateTimeOffset.UtcNow)
             {
                 return Results.Problem(
                     statusCode: StatusCodes.Status400BadRequest,
@@ -424,12 +423,12 @@ public static class LinkEndpointsV1
                     detail: "A nova data de expiração deve ser no futuro.");
             }
 
-            link.ExpiresAt = request.ExpiresAt;
-            link.IsActive = true;
+            link.ExpiraEm = request.ExpiraEm;
+            link.Ativo = true;
             await db.SaveChangesAsync(cancellationToken);
             await cache.RemoveAsync(slug);
 
-            int totalClicks = await db.Clicks.CountAsync(c => c.LinkId == link.Id, cancellationToken);
+            int totalClicks = await db.Cliques.CountAsync(c => c.IdLink == link.Id, cancellationToken);
             return Results.Ok(ToDto(link, totalClicks));
         })
         .RequireRateLimiting("ApiManagementPolicy")
@@ -438,8 +437,8 @@ public static class LinkEndpointsV1
 
         group.MapPatch("/links/{slug}/metadata", async Task<IResult> (
             string slug,
-            UpdateLinkMetadataRequest request,
-            IValidator<UpdateLinkMetadataRequest> validator,
+            AtualizarMetadadosLinkRequest request,
+            IValidator<AtualizarMetadadosLinkRequest> validator,
             LinkPulseDbContext db,
             IConfiguration configuration,
             LinkCache cache,
@@ -450,22 +449,22 @@ public static class LinkEndpointsV1
             if (!validation.IsValid)
                 return Results.ValidationProblem(validation.ToDictionary());
 
-            if (!TryNormalizeAllowedCustomDomain(request.CustomDomain, configuration, out string? customDomain))
-                return CustomDomainNotAllowed(request.CustomDomain);
+            if (!TryNormalizeAllowedCustomDomain(request.DominioPersonalizado, configuration, out string? customDomain))
+                return CustomDomainNotAllowed(request.DominioPersonalizado);
 
             string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
-            var link = await db.Links.FirstOrDefaultAsync(
-                item => item.Slug == slug && item.OwnerId == ownerId,
+            var link = await db.LinksEncurtados.FirstOrDefaultAsync(
+                item => item.Codigo == slug && item.IdProprietario == ownerId,
                 cancellationToken);
             if (link is null)
                 return Results.NotFound();
 
-            link.Folder = NormalizeFolder(request.Folder);
-            link.Tags = SerializeTags(request.Tags);
-            link.CustomDomain = customDomain;
+            link.Pasta = NormalizeFolder(request.Pasta);
+            link.Etiquetas = SerializeTags(request.Etiquetas);
+            link.DominioPersonalizado = customDomain;
             await db.SaveChangesAsync(cancellationToken);
             await cache.RemoveAsync(slug);
-            int totalClicks = await db.Clicks.CountAsync(click => click.LinkId == link.Id, cancellationToken);
+            int totalClicks = await db.Cliques.CountAsync(click => click.IdLink == link.Id, cancellationToken);
             return Results.Ok(ToDto(link, totalClicks));
         })
         .RequireRateLimiting("ApiManagementPolicy")
@@ -480,13 +479,13 @@ public static class LinkEndpointsV1
             CancellationToken cancellationToken) =>
         {
             string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
-            var link = await db.Links.FirstOrDefaultAsync(
-                l => l.Slug == slug && l.OwnerId == ownerId,
+            var link = await db.LinksEncurtados.FirstOrDefaultAsync(
+                l => l.Codigo == slug && l.IdProprietario == ownerId,
                 cancellationToken);
             if (link is null)
                 return Results.NotFound();
 
-            db.Links.Remove(link);
+            db.LinksEncurtados.Remove(link);
             await db.SaveChangesAsync(cancellationToken);
             await cache.RemoveAsync(slug);
 
@@ -515,24 +514,24 @@ public static class LinkEndpointsV1
 
             if (db.Database.IsRelational())
             {
-                await db.Clicks
-                    .Where(click => click.Link.OwnerId == ownerId)
+                await db.Cliques
+                    .Where(click => click.LinkEncurtado.IdProprietario == ownerId)
                     .ExecuteDeleteAsync(cancellationToken);
-                await db.Links
-                    .Where(link => link.OwnerId == ownerId)
+                await db.LinksEncurtados
+                    .Where(link => link.IdProprietario == ownerId)
                     .ExecuteDeleteAsync(cancellationToken);
             }
             else
             {
-                var ownedLinks = await db.Links
-                    .Where(link => link.OwnerId == ownerId)
+                var ownedLinks = await db.LinksEncurtados
+                    .Where(link => link.IdProprietario == ownerId)
                     .ToListAsync(cancellationToken);
                 var ownedLinkIds = ownedLinks.Select(link => link.Id).ToList();
-                var ownedClicks = await db.Clicks
-                    .Where(click => ownedLinkIds.Contains(click.LinkId))
+                var ownedClicks = await db.Cliques
+                    .Where(click => ownedLinkIds.Contains(click.IdLink))
                     .ToListAsync(cancellationToken);
-                db.Clicks.RemoveRange(ownedClicks);
-                db.Links.RemoveRange(ownedLinks);
+                db.Cliques.RemoveRange(ownedClicks);
+                db.LinksEncurtados.RemoveRange(ownedLinks);
                 await db.SaveChangesAsync(cancellationToken);
             }
 
@@ -546,17 +545,17 @@ public static class LinkEndpointsV1
         return routes;
     }
 
-    private static LinkDto ToDto(Link link, int totalClicks) => new(
+    private static LinkEncurtadoDto ToDto(LinkEncurtado link, int totalClicks) => new(
         link.Id,
-        link.Slug,
-        link.OriginalUrl,
-        link.CreatedAt,
-        link.ExpiresAt,
-        link.IsActive,
+        link.Codigo,
+        link.UrlOriginal,
+        link.CriadoEm,
+        link.ExpiraEm,
+        link.Ativo,
         totalClicks,
-        link.Folder,
-        DeserializeTags(link.Tags),
-        link.CustomDomain);
+        link.Pasta,
+        DeserializeTags(link.Etiquetas),
+        link.DominioPersonalizado);
 
     private static string? NormalizeFolder(string? folder) =>
         string.IsNullOrWhiteSpace(folder) ? null : folder.Trim();

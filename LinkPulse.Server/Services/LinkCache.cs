@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace LinkPulse.Server.Services;
 
-public sealed record CachedLinkEntry(Guid Id, string OriginalUrl, bool IsActive, DateTimeOffset? ExpiresAt);
+public sealed record CachedLinkEntry(Guid Id, string UrlOriginal, bool Ativo, DateTimeOffset? ExpiraEm);
 
 public sealed class LinkCache(ILogger<LinkCache> logger, IConnectionMultiplexer? redis = null)
 {
@@ -34,7 +34,7 @@ public sealed class LinkCache(ILogger<LinkCache> logger, IConnectionMultiplexer?
         try
         {
             TimeSpan expiry = TimeSpan.FromHours(24);
-            if (link.ExpiresAt is { } expiresAt)
+            if (link.ExpiraEm is { } expiresAt)
             {
                 var remaining = expiresAt - DateTimeOffset.UtcNow;
                 if (remaining <= TimeSpan.Zero)

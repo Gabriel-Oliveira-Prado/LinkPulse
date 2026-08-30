@@ -4,7 +4,7 @@ import { Button } from '../components/Button.jsx';
 
 const CONTROLLER_NAME = 'Gabriel Oliveira';
 const CONTACT_URL = 'https://github.com/Gabriel-Oliveira-Prado';
-const LAST_UPDATED = '28 de agosto de 2026';
+const LAST_UPDATED = '30 de agosto de 2026';
 
 const LegalHeader = ({ eyebrow, title, description, icon, onBack }) => (
   <header className="legal-page__header">
@@ -57,7 +57,8 @@ const PrivacyPolicy = ({ onBack }) => (
           <thead><tr><th>Categoria</th><th>Dados</th><th>Quando</th></tr></thead>
           <tbody>
             <tr><td>Sessão</td><td>Identificador aleatório protegido e token antifalsificação</td><td>Em todo acesso ao serviço</td></tr>
-            <tr><td>Conta opcional</td><td>Nome de usuário, hash da senha e hash do código de recuperação</td><td>Somente ao criar uma conta</td></tr>
+            <tr><td>Conta opcional</td><td>E-mail, hash da senha e hash do código de recuperação</td><td>Somente ao criar uma conta</td></tr>
+            <tr><td>Recuperação por e-mail</td><td>E-mail e link temporário de redefinição</td><td>Somente quando a recuperação é solicitada e o provedor está configurado</td></tr>
             <tr><td>Links</td><td>URL de destino, slug, pasta, etiquetas, domínio e datas</td><td>Ao criar ou editar um link</td></tr>
             <tr><td>Analytics mínimo</td><td>Horário, origem do referenciador, canal QR/link e categoria do dispositivo</td><td>Ao acessar um link curto</td></tr>
           </tbody>
@@ -65,7 +66,7 @@ const PrivacyPolicy = ({ onBack }) => (
       </div>
       <p>
         O LinkPulse não persiste endereço IP, User-Agent completo, caminho, consulta ou fragmento do referenciador.
-        Também não solicita nome civil, CPF, telefone ou e-mail para criar uma conta.
+        Também não solicita nome civil, CPF ou telefone para criar uma conta.
       </p>
     </section>
 

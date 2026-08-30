@@ -11,7 +11,7 @@ if (-not $repositoryRoot) {
 }
 Set-Location -LiteralPath $repositoryRoot
 
-$placeholderPattern = '(?i)(example|placeholder|change[-_ ]?me|replace[-_ ]?me|your[-_ ]|test[-_ ]?only|dummy|sample|<[^>]+>|\$\{|%[A-Z_]+%)'
+$placeholderPattern = '(?i)(example|placeholder|change[-_ ]?me|replace[-_ ]?me|your[-_ ]|test[-_ ]?only|dummy|sample|<[^>]+>|\$\{|\{[A-Z_][A-Z0-9_.:-]*\}|%[A-Z_]+%)'
 $rules = @(
     @{ Name = 'AWS access key'; Pattern = 'AKIA[0-9A-Z]{16}'; Capture = $null },
     @{ Name = 'AWS temporary access key'; Pattern = 'ASIA[0-9A-Z]{16}'; Capture = $null },

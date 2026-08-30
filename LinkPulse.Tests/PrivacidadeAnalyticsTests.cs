@@ -4,7 +4,7 @@ using Xunit;
 
 namespace LinkPulse.Tests;
 
-public sealed class AnalyticsPrivacyTests
+public sealed class PrivacidadeAnalyticsTests
 {
     [Theory]
     [InlineData("https://example.com/private/path?token=secret#fragment", "https://example.com")]
@@ -12,19 +12,19 @@ public sealed class AnalyticsPrivacyTests
     [InlineData("https://user:password@example.com/path", "https://example.com")]
     [InlineData("javascript:alert(1)", null)]
     [InlineData("not-a-url", null)]
-    public void MinimizeReferrer_KeepsOnlyHttpOrigin(string input, string? expected)
+    public void MinimizarReferenciador_MantemSomenteOrigemHttp(string entrada, string? esperado)
     {
-        Assert.Equal(expected, AnalyticsPrivacy.MinimizeReferrer(input));
+        Assert.Equal(esperado, PrivacidadeAnalytics.MinimizarReferenciador(entrada));
     }
 
     [Theory]
     [InlineData("Sec-GPC")]
     [InlineData("DNT")]
-    public void ShouldRecordAnalytics_RespectsPrivacySignals(string header)
+    public void DeveRegistrar_RespeitaSinaisPrivacidade(string cabecalho)
     {
-        var headers = new HeaderDictionary { [header] = "1" };
+        var cabecalhos = new HeaderDictionary { [cabecalho] = "1" };
 
-        Assert.False(AnalyticsPrivacy.ShouldRecordAnalytics(headers));
-        Assert.True(AnalyticsPrivacy.ShouldRecordAnalytics(headers, respectPrivacySignals: false));
+        Assert.False(PrivacidadeAnalytics.DeveRegistrar(cabecalhos));
+        Assert.True(PrivacidadeAnalytics.DeveRegistrar(cabecalhos, respeitarSinaisPrivacidade: false));
     }
 }

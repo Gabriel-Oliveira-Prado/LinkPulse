@@ -14,19 +14,19 @@ public static class LinkEndpoints
             string slug,
             LinkPulseDbContext db,
             LinkCache cache,
-            ClickQueue clickQueue,
+            FilaCliques filaCliques,
             IConfiguration configuration,
             HttpContext httpContext) =>
         {
             var cached = await cache.GetAsync(slug);
 
-            Guid linkId;
-            string originalUrl;
+            Guid idLink;
+            string urlOriginal;
 
             if (cached is not null)
             {
-                bool isExpired = cached.ExpiresAt is { } expiresAt && expiresAt <= DateTimeOffset.UtcNow;
-                if (!cached.IsActive || isExpired)
+                bool expirado = cached.ExpiraEm is { } expiraEm && expiraEm <= DateTimeOffset.UtcNow;
+                if (!cached.Ativo || expirado)
                 {
                     await cache.RemoveAsync(slug);
                     return Results.Content(
@@ -35,14 +35,14 @@ public static class LinkEndpoints
                         statusCode: StatusCodes.Status404NotFound);
                 }
 
-                linkId = cached.Id;
-                originalUrl = cached.OriginalUrl;
+                idLink = cached.Id;
+                urlOriginal = cached.UrlOriginal;
             }
             else
             {
-                var link = await db.Links
+                var link = await db.LinksEncurtados
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(l => l.Slug == slug, httpContext.RequestAborted);
+                    .FirstOrDefaultAsync(l => l.Codigo == slug, httpContext.RequestAborted);
 
                 if (link is null)
                 {
@@ -52,8 +52,8 @@ public static class LinkEndpoints
                         statusCode: StatusCodes.Status404NotFound);
                 }
 
-                bool isExpired = link.ExpiresAt is { } expiresAt && expiresAt <= DateTimeOffset.UtcNow;
-                if (!link.IsActive || isExpired)
+                bool expirado = link.ExpiraEm is { } expiraEm && expiraEm <= DateTimeOffset.UtcNow;
+                if (!link.Ativo || expirado)
                 {
                     return Results.Content(
                         ErrorPages.LinkExpiredOrInactive(slug),
@@ -61,14 +61,14 @@ public static class LinkEndpoints
                         statusCode: StatusCodes.Status404NotFound);
                 }
 
-                linkId = link.Id;
-                originalUrl = link.OriginalUrl;
-                await cache.SetAsync(slug, new CachedLinkEntry(link.Id, link.OriginalUrl, link.IsActive, link.ExpiresAt));
+                idLink = link.Id;
+                urlOriginal = link.UrlOriginal;
+                await cache.SetAsync(slug, new CachedLinkEntry(link.Id, link.UrlOriginal, link.Ativo, link.ExpiraEm));
             }
 
-            await RecordAnalyticsAsync(linkId, db, clickQueue, configuration, httpContext);
+            await RecordAnalyticsAsync(idLink, db, filaCliques, configuration, httpContext);
 
-            return Results.Redirect(originalUrl, permanent: false);
+            return Results.Redirect(urlOriginal, permanent: false);
         })
         .WithName("RedirectLink")
         .WithSummary("Redireciona um slug público para sua URL original");
@@ -76,7 +76,7 @@ public static class LinkEndpoints
         routes.MapGet("/{slug:regex(^[a-zA-Z0-9_-]+$):minlength(3):maxlength(20)}", async Task<IResult> (
             string slug,
             LinkPulseDbContext db,
-            ClickQueue clickQueue,
+            FilaCliques filaCliques,
             IConfiguration configuration,
             HttpContext httpContext) =>
         {
@@ -87,13 +87,13 @@ public static class LinkEndpoints
             if (!hostIsAllowed)
                 return Results.NotFound();
 
-            var link = await db.Links
+            var link = await db.LinksEncurtados
                 .AsNoTracking()
                 .FirstOrDefaultAsync(
-                    item => item.Slug == slug && item.CustomDomain == host,
+                    item => item.Codigo == slug && item.DominioPersonalizado == host,
                     httpContext.RequestAborted);
-            bool isExpired = link?.ExpiresAt is { } expiresAt && expiresAt <= DateTimeOffset.UtcNow;
-            if (link is null || !link.IsActive || isExpired)
+            bool expirado = link?.ExpiraEm is { } expiraEm && expiraEm <= DateTimeOffset.UtcNow;
+            if (link is null || !link.Ativo || expirado)
             {
                 return Results.Content(
                     ErrorPages.LinkNotFound(slug),
@@ -101,9 +101,9 @@ public static class LinkEndpoints
                     statusCode: StatusCodes.Status404NotFound);
             }
 
-            await RecordAnalyticsAsync(link.Id, db, clickQueue, configuration, httpContext);
+            await RecordAnalyticsAsync(link.Id, db, filaCliques, configuration, httpContext);
 
-            return Results.Redirect(link.OriginalUrl, permanent: false);
+            return Results.Redirect(link.UrlOriginal, permanent: false);
         })
         .WithName("RedirectCustomDomainLink")
         .WithSummary("Redireciona um slug no domínio personalizado autorizado");
@@ -112,31 +112,28 @@ public static class LinkEndpoints
     }
 
     private static async Task RecordAnalyticsAsync(
-        Guid linkId,
+        Guid idLink,
         LinkPulseDbContext db,
-        ClickQueue clickQueue,
+        FilaCliques filaCliques,
         IConfiguration configuration,
         HttpContext httpContext)
     {
-        if (configuration.GetValue<bool?>("Privacy:AnalyticsEnabled") is false)
+        if (!ConfiguracaoPrivacidade.AnalyticsAtivo(configuration))
             return;
 
-        bool respectPrivacySignals =
-            configuration.GetValue<bool?>("Privacy:RespectPrivacySignals") is not false;
-        if (!AnalyticsPrivacy.ShouldRecordAnalytics(httpContext.Request.Headers, respectPrivacySignals))
+        bool respeitarSinaisPrivacidade = ConfiguracaoPrivacidade.RespeitarSinais(configuration);
+        if (!PrivacidadeAnalytics.DeveRegistrar(httpContext.Request.Headers, respeitarSinaisPrivacidade))
             return;
 
         string userAgent = httpContext.Request.Headers.UserAgent.ToString();
-        await clickQueue.EnqueueAsync(db, new PendingClick
+        await filaCliques.EnfileirarAsync(db, new CliquePendente
         {
             Id = Guid.NewGuid(),
-            LinkId = linkId,
-            Timestamp = DateTimeOffset.UtcNow,
-            Referrer = AnalyticsPrivacy.MinimizeReferrer(httpContext.Request.Headers.Referer.ToString()),
-            /* O valor bruto é usado somente para classificação em memória. */
-            UserAgent = null,
-            DeviceType = DeviceDetector.DetectDeviceType(userAgent),
-            AccessSource = string.Equals(
+            IdLink = idLink,
+            RegistradoEm = DateTimeOffset.UtcNow,
+            Referenciador = PrivacidadeAnalytics.MinimizarReferenciador(httpContext.Request.Headers.Referer.ToString()),
+            TipoDispositivo = DeviceDetector.DetectDeviceType(userAgent),
+            OrigemAcesso = string.Equals(
                 httpContext.Request.Query["source"].ToString(),
                 "qr",
                 StringComparison.OrdinalIgnoreCase)

@@ -41,9 +41,9 @@ else
     {
         if (usePostgres)
         {
-            string connectionString = builder.Configuration.GetConnectionString("linkpulse")
-                ?? builder.Configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException("Configure a connection string PostgreSQL 'linkpulse'.");
+            string connectionString = builder.Configuration.GetConnectionString("linkpulse-runtime")
+                ?? throw new InvalidOperationException(
+                    "Configure a conexão PostgreSQL limitada 'linkpulse-runtime'. Execute o migrador antes do servidor.");
             options.UseNpgsql(connectionString)
                 .AddInterceptors(services.GetRequiredService<PostgresRlsConnectionInterceptor>());
         }
@@ -57,8 +57,8 @@ else
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<LinkPulseDbContext>("database", tags: ["ready"]);
 
-builder.Services.AddSingleton<ClickQueue>();
-builder.Services.AddHostedService<ClickProcessorBackgroundService>();
+builder.Services.AddSingleton<FilaCliques>();
+builder.Services.AddHostedService<ProcessadorCliquesBackgroundService>();
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<AnalyticsRetentionService>();
 builder.Services.AddSingleton<LinkCache>();
@@ -89,12 +89,14 @@ else if (builder.Environment.IsProduction() || builder.Environment.IsStaging())
 }
 
 builder.Services.AddAnonymousSessionSecurity(builder.Environment);
-builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
-builder.Services.AddSingleton<AccountCredentialTimingService>();
+builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
+builder.Services.AddSingleton<AuthCredentialTimingService>();
+builder.Services.AddSingleton<PasswordResetTokenService>();
+builder.Services.AddAuthEmailDelivery(builder.Configuration);
 
 builder.Services.AddOpenApiDocumentation(builder.Configuration);
 
-builder.Services.AddValidatorsFromAssemblyContaining<CreateLinkRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<CriarLinkRequestValidator>();
 builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -210,10 +212,8 @@ if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
-    if (usePostgres)
-        await PostgresRlsInitializer.InitializeAsync(db);
-    else
-        db.Database.Migrate();
+    if (!usePostgres)
+        db.Database.EnsureCreated();
 
     app.UseRateLimiter();
 }
@@ -247,7 +247,7 @@ app.MapDefaultEndpoints();
 app.MapLinkEndpoints();
 app.MapAuthEndpoints();
 app.MapLinkEndpointsV1();
-app.MapPrivacyEndpoints();
+app.MapPrivacidadeEndpoints();
 
 app.UseFileServer();
 app.MapFallbackToFile("/legal/{*path:nonfile}", "index.html");

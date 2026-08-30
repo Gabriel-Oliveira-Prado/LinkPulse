@@ -1,4 +1,5 @@
 using LinkPulse.Server.Data;
+using LinkPulse.Server.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace LinkPulse.Server.Services;
@@ -12,11 +13,11 @@ public sealed class AnalyticsRetentionService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        int retentionDays = configuration.GetValue<int?>("Privacy:AnalyticsRetentionDays") ?? 180;
+        int retentionDays = ConfiguracaoPrivacidade.DiasRetencaoAnalytics(configuration);
         if (retentionDays is < 1 or > 3650)
         {
             throw new InvalidOperationException(
-                "Privacy:AnalyticsRetentionDays deve estar entre 1 e 3650 dias.");
+                "Privacidade:DiasRetencaoAnalytics deve estar entre 1 e 3650 dias.");
         }
 
         await DeleteExpiredAnalyticsAsync(retentionDays, stoppingToken);
@@ -31,12 +32,12 @@ public sealed class AnalyticsRetentionService(
         var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
         var result = await DeleteExpiredGuestAnalyticsAsync(db, retentionDays, cancellationToken);
 
-        if (result.PendingDeleted > 0 || result.ClicksDeleted > 0)
+        if (result.PendentesExcluidos > 0 || result.CliquesExcluidos > 0)
         {
             logger.LogInformation(
                 "Retenção de visitantes removeu {ClicksDeleted} cliques e {PendingDeleted} eventos pendentes expirados.",
-                result.ClicksDeleted,
-                result.PendingDeleted);
+                result.CliquesExcluidos,
+                result.PendentesExcluidos);
         }
     }
 
@@ -46,21 +47,16 @@ public sealed class AnalyticsRetentionService(
         CancellationToken cancellationToken = default)
     {
         DateTimeOffset cutoff = DateTimeOffset.UtcNow.AddDays(-retentionDays);
-        var accountOwnerIds = db.Accounts
-            .AsNoTracking()
-            .Select(account => account.OwnerId);
 
-        int pendingDeleted = await db.PendingClicks
-            .Where(click => click.Timestamp < cutoff &&
-                !accountOwnerIds.Contains(click.Link.OwnerId))
+        int pendingDeleted = await db.CliquesPendentes
+            .Where(click => click.RegistradoEm < cutoff && click.LinkEncurtado.IdUsuario == null)
             .ExecuteDeleteAsync(cancellationToken);
-        int clicksDeleted = await db.Clicks
-            .Where(click => click.Timestamp < cutoff &&
-                !accountOwnerIds.Contains(click.Link.OwnerId))
+        int clicksDeleted = await db.Cliques
+            .Where(click => click.RegistradoEm < cutoff && click.LinkEncurtado.IdUsuario == null)
             .ExecuteDeleteAsync(cancellationToken);
 
         return new AnalyticsCleanupResult(clicksDeleted, pendingDeleted);
     }
 }
 
-public readonly record struct AnalyticsCleanupResult(int ClicksDeleted, int PendingDeleted);
+public readonly record struct AnalyticsCleanupResult(int CliquesExcluidos, int PendentesExcluidos);

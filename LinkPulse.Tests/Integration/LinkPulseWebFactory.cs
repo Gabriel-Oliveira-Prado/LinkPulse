@@ -1,4 +1,5 @@
 using LinkPulse.Server.Data;
+using LinkPulse.Server.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 
 namespace LinkPulse.Tests.Integration;
 
@@ -15,6 +17,7 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
     private readonly string _connectionString =
         $"Data Source=LinkPulseTests-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Default Timeout=10";
     private readonly SqliteConnection _keepAliveConnection;
+    public TestAuthEmailSender EmailSender { get; } = new();
 
     public LinkPulseWebFactory()
     {
@@ -39,6 +42,8 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
                 options.UseSqlite(_connectionString));
 
             services.RemoveAll(typeof(StackExchange.Redis.IConnectionMultiplexer));
+            services.RemoveAll<IAuthEmailSender>();
+            services.AddSingleton<IAuthEmailSender>(EmailSender);
 
         });
     }
@@ -57,4 +62,24 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
         if (disposing)
             _keepAliveConnection.Dispose();
     }
+}
+
+public sealed class TestAuthEmailSender : IAuthEmailSender
+{
+    private readonly ConcurrentDictionary<string, string> _tokens = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool IsConfigured => true;
+
+    public Task SendPasswordResetAsync(
+        string email,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _tokens[email] = token;
+        return Task.CompletedTask;
+    }
+
+    public bool TryTakeToken(string email, out string token) =>
+        _tokens.TryRemove(email, out token!);
 }

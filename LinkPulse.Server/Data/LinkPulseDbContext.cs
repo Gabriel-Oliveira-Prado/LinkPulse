@@ -10,10 +10,10 @@ public class LinkPulseDbContext : DbContext
     {
     }
 
-    public DbSet<Link> Links => Set<Link>();
-    public DbSet<Click> Clicks => Set<Click>();
-    public DbSet<PendingClick> PendingClicks => Set<PendingClick>();
-    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<LinkEncurtado> LinksEncurtados => Set<LinkEncurtado>();
+    public DbSet<Clique> Cliques => Set<Clique>();
+    public DbSet<CliquePendente> CliquesPendentes => Set<CliquePendente>();
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,70 +33,99 @@ public class LinkPulseDbContext : DbContext
             }
         }
 
-        modelBuilder.Entity<Link>(entity =>
+        modelBuilder.Entity<LinkEncurtado>(entity =>
         {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.OwnerId).IsRequired().HasMaxLength(64);
-            entity.HasIndex(e => new { e.OwnerId, e.CreatedAt });
-            entity.Property(e => e.Slug).IsRequired().HasMaxLength(20);
-            entity.HasIndex(e => e.Slug).IsUnique();
+            entity.ToTable("LinksEncurtados");
+            entity.HasKey(e => e.Id).HasName("PK_LinksEncurtados");
+            entity.Property(e => e.Id).HasColumnName("Id");
+            entity.Property(e => e.IdUsuario).HasColumnName("IdUsuario");
+            entity.Property(e => e.IdProprietario).HasColumnName("IdProprietario").IsRequired().HasMaxLength(64);
+            entity.HasIndex(e => new { e.IdProprietario, e.CriadoEm })
+                .HasDatabaseName("IX_LinksEncurtados_IdProprietario_CriadoEm");
+            entity.Property(e => e.Codigo).HasColumnName("Codigo").IsRequired().HasMaxLength(20);
+            entity.HasIndex(e => e.Codigo).HasDatabaseName("IX_LinksEncurtados_Codigo").IsUnique();
 
-            entity.Property(e => e.OriginalUrl).IsRequired().HasMaxLength(2048);
-            entity.Property(e => e.CustomDomain).HasMaxLength(253);
-            entity.Property(e => e.Folder).HasMaxLength(80);
-            entity.Property(e => e.Tags).IsRequired().HasMaxLength(500);
-            entity.Property(e => e.CreatedAt).IsRequired();
-            entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.UrlOriginal).HasColumnName("UrlOriginal").IsRequired().HasMaxLength(2048);
+            entity.Property(e => e.DominioPersonalizado).HasColumnName("DominioPersonalizado").HasMaxLength(253);
+            entity.Property(e => e.Pasta).HasColumnName("Pasta").HasMaxLength(80);
+            entity.Property(e => e.Etiquetas).HasColumnName("Etiquetas").IsRequired().HasMaxLength(500);
+            entity.Property(e => e.CriadoEm).HasColumnName("CriadoEm").IsRequired();
+            entity.Property(e => e.ExpiraEm).HasColumnName("ExpiraEm");
+            entity.Property(e => e.Ativo).HasColumnName("Ativo").IsRequired();
 
-            entity.HasMany(e => e.Clicks)
-                  .WithOne(c => c.Link)
-                  .HasForeignKey(c => c.LinkId)
+            entity.HasOne(e => e.Usuario)
+                .WithMany(e => e.LinksEncurtados)
+                .HasForeignKey(e => e.IdUsuario)
+                .HasConstraintName("FK_LinksEncurtados_Usuarios_IdUsuario")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(e => e.Cliques)
+                  .WithOne(c => c.LinkEncurtado)
+                  .HasForeignKey(c => c.IdLink)
+                  .HasConstraintName("FK_Cliques_LinksEncurtados_IdLink")
                   .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasIndex(e => new { e.OwnerId, e.Folder });
-            entity.HasIndex(e => new { e.CustomDomain, e.Slug });
+            entity.HasIndex(e => e.IdUsuario).HasDatabaseName("IX_LinksEncurtados_IdUsuario");
+            entity.HasIndex(e => new { e.IdProprietario, e.Pasta })
+                .HasDatabaseName("IX_LinksEncurtados_IdProprietario_Pasta");
+            entity.HasIndex(e => new { e.DominioPersonalizado, e.Codigo })
+                .HasDatabaseName("IX_LinksEncurtados_DominioPersonalizado_Codigo");
         });
 
-        modelBuilder.Entity<Click>(entity =>
+        modelBuilder.Entity<Clique>(entity =>
         {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Referrer).HasMaxLength(500);
-            entity.Property(e => e.UserAgent).HasMaxLength(500);
-            entity.Property(e => e.DeviceType).HasMaxLength(50);
-            entity.Property(e => e.AccessSource).IsRequired().HasMaxLength(20).HasDefaultValue("direct");
+            entity.ToTable("Cliques");
+            entity.HasKey(e => e.Id).HasName("PK_Cliques");
+            entity.Property(e => e.Id).HasColumnName("Id");
+            entity.Property(e => e.IdLink).HasColumnName("IdLink");
+            entity.Property(e => e.RegistradoEm).HasColumnName("RegistradoEm");
+            entity.Property(e => e.Referenciador).HasColumnName("Referenciador").HasMaxLength(500);
+            entity.Property(e => e.TipoDispositivo).HasColumnName("TipoDispositivo").HasMaxLength(50);
+            entity.Property(e => e.OrigemAcesso).HasColumnName("OrigemAcesso")
+                .IsRequired().HasMaxLength(20).HasDefaultValue("direct");
 
-            entity.HasIndex(e => new { e.LinkId, e.Timestamp });
-            entity.HasIndex(e => new { e.LinkId, e.AccessSource });
+            entity.HasIndex(e => new { e.IdLink, e.RegistradoEm })
+                .HasDatabaseName("IX_Cliques_IdLink_RegistradoEm");
+            entity.HasIndex(e => new { e.IdLink, e.OrigemAcesso })
+                .HasDatabaseName("IX_Cliques_IdLink_OrigemAcesso");
         });
 
-        modelBuilder.Entity<PendingClick>(entity =>
+        modelBuilder.Entity<CliquePendente>(entity =>
         {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Referrer).HasMaxLength(500);
-            entity.Property(e => e.UserAgent).HasMaxLength(500);
-            entity.Property(e => e.DeviceType).HasMaxLength(50);
-            entity.Property(e => e.AccessSource).IsRequired().HasMaxLength(20).HasDefaultValue("direct");
-            entity.HasIndex(e => e.Timestamp);
-            entity.HasIndex(e => e.LinkId);
-            entity.HasOne(e => e.Link)
+            entity.ToTable("CliquesPendentes");
+            entity.HasKey(e => e.Id).HasName("PK_CliquesPendentes");
+            entity.Property(e => e.Id).HasColumnName("Id");
+            entity.Property(e => e.IdLink).HasColumnName("IdLink");
+            entity.Property(e => e.RegistradoEm).HasColumnName("RegistradoEm");
+            entity.Property(e => e.Referenciador).HasColumnName("Referenciador").HasMaxLength(500);
+            entity.Property(e => e.TipoDispositivo).HasColumnName("TipoDispositivo").HasMaxLength(50);
+            entity.Property(e => e.OrigemAcesso).HasColumnName("OrigemAcesso")
+                .IsRequired().HasMaxLength(20).HasDefaultValue("direct");
+            entity.HasIndex(e => e.RegistradoEm).HasDatabaseName("IX_CliquesPendentes_RegistradoEm");
+            entity.HasIndex(e => e.IdLink).HasDatabaseName("IX_CliquesPendentes_IdLink");
+            entity.HasOne(e => e.LinkEncurtado)
                 .WithMany()
-                .HasForeignKey(e => e.LinkId)
+                .HasForeignKey(e => e.IdLink)
+                .HasConstraintName("FK_CliquesPendentes_LinksEncurtados_IdLink")
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        modelBuilder.Entity<Account>(entity =>
+        modelBuilder.Entity<Usuario>(entity =>
         {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.OwnerId).IsRequired().HasMaxLength(64);
-            entity.HasIndex(e => e.OwnerId).IsUnique();
-            entity.Property(e => e.Username).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.NormalizedUsername).IsRequired().HasMaxLength(50);
-            entity.HasIndex(e => e.NormalizedUsername).IsUnique();
-            entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(512);
-            entity.Property(e => e.RecoveryCodeHash).IsRequired().HasMaxLength(512);
-            entity.Property(e => e.SecurityStamp).IsRequired().HasMaxLength(64);
-            entity.Property(e => e.FailedLoginAttempts).IsRequired();
-            entity.Property(e => e.CreatedAt).IsRequired();
+            entity.ToTable("Usuarios");
+            entity.HasKey(e => e.Id).HasName("PK_Usuarios");
+            entity.Property(e => e.Id).HasColumnName("Id");
+            entity.Property(e => e.IdProprietario).HasColumnName("IdProprietario").IsRequired().HasMaxLength(64);
+            entity.HasIndex(e => e.IdProprietario).HasDatabaseName("IX_Usuarios_IdProprietario").IsUnique();
+            entity.Property(e => e.Email).HasColumnName("Email").IsRequired().HasMaxLength(254);
+            entity.Property(e => e.EmailNormalizado).HasColumnName("EmailNormalizado").IsRequired().HasMaxLength(254);
+            entity.HasIndex(e => e.EmailNormalizado).HasDatabaseName("IX_Usuarios_EmailNormalizado").IsUnique();
+            entity.Property(e => e.HashSenha).HasColumnName("HashSenha").IsRequired().HasMaxLength(512);
+            entity.Property(e => e.HashCodigoRecuperacao).HasColumnName("HashCodigoRecuperacao").IsRequired().HasMaxLength(512);
+            entity.Property(e => e.SeloSeguranca).HasColumnName("SeloSeguranca").IsRequired().HasMaxLength(64);
+            entity.Property(e => e.TentativasFalhasLogin).HasColumnName("TentativasFalhasLogin").IsRequired();
+            entity.Property(e => e.BloqueadoAte).HasColumnName("BloqueadoAte");
+            entity.Property(e => e.CriadoEm).HasColumnName("CriadoEm").IsRequired();
         });
     }
 }

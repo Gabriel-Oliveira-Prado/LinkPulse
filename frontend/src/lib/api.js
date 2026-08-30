@@ -89,33 +89,53 @@ export const api = {
     await refreshCsrfToken();
   },
 
-  async register(username, password) {
+  async register(email, password) {
     const response = await fetchWithTimeout(`${API_ROOT}/auth/register`, {
       method: 'POST',
       headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ username, password })
+      body: JSON.stringify({ email, password })
     });
     const result = await handleResponse(response, false);
     await refreshCsrfToken();
     return result;
   },
 
-  async login(username, password) {
+  async login(email, password) {
     const response = await fetchWithTimeout(`${API_ROOT}/auth/login`, {
       method: 'POST',
       headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ username, password })
+      body: JSON.stringify({ email, password })
     });
     const result = await handleResponse(response, false);
     await refreshCsrfToken();
     return result;
   },
 
-  async recover(username, recoveryCode, newPassword) {
+  async forgotPassword(email) {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/forgot-password`, {
+      method: 'POST',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ email })
+    });
+    return handleResponse(response, false);
+  },
+
+  async resetPassword(token, newPassword) {
+    const response = await fetchWithTimeout(`${API_ROOT}/auth/reset-password`, {
+      method: 'POST',
+      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ token, newPassword })
+    });
+    const result = await handleResponse(response, false);
+    await refreshCsrfToken();
+    return result;
+  },
+
+  async recover(email, recoveryCode, newPassword) {
     const response = await fetchWithTimeout(`${API_ROOT}/auth/recover`, {
       method: 'POST',
       headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ username, recoveryCode, newPassword })
+      body: JSON.stringify({ email, recoveryCode, newPassword })
     });
     const result = await handleResponse(response, false);
     await refreshCsrfToken();

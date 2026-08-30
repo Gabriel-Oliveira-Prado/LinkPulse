@@ -5,7 +5,7 @@ import { Button } from './Button.jsx';
 import { PasswordInput } from './AccountDialog.jsx';
 import { ModalShell } from './ModalShell.jsx';
 
-export const AccountSettingsDialog = ({ username, onClose, onSessionChanged }) => {
+export const AccountSettingsDialog = ({ email, onClose, onSessionChanged }) => {
   const [view, setView] = useState('main');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -50,7 +50,7 @@ export const AccountSettingsDialog = ({ username, onClose, onSessionChanged }) =
     <ModalShell onClose={onClose} labelledBy="account-settings-title">
       <div className="account-dialog__header">
         <div>
-          <span className="account-dialog__eyebrow">{username}</span>
+          <span className="account-dialog__eyebrow">{email}</span>
           <h2 id="account-settings-title">Segurança da conta</h2>
         </div>
         <button type="button" className="account-dialog__close" onClick={onClose} aria-label="Fechar">

@@ -56,19 +56,19 @@ public static class AuthEndpoints
         {
             authenticated = true,
             isGuest = !IsAccount(user),
-            username = user.Identity?.Name
+            email = user.Identity?.Name
         }))
         .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy)
         .WithName("v1_GetSession")
         .WithSummary("Valida a sessão e informa se ela pertence a uma conta");
 
         group.MapPost("/register", async Task<IResult> (
-            RegisterAccountRequest request,
-            IValidator<RegisterAccountRequest> validator,
+            CadastroUsuarioRequest request,
+            IValidator<CadastroUsuarioRequest> validator,
             ClaimsPrincipal user,
             HttpContext context,
             LinkPulseDbContext db,
-            IPasswordHasher<Account> passwordHasher,
+            IPasswordHasher<Usuario> passwordHasher,
             CancellationToken cancellationToken) =>
         {
             var validation = await validator.ValidateAsync(request, cancellationToken);
@@ -79,45 +79,53 @@ public static class AuthEndpoints
                 return Conflict("Esta sessão já está vinculada a uma conta.");
 
             string ownerId = AnonymousSessionDefaults.GetOwnerId(user);
-            string username = request.Username.Trim();
-            string normalizedUsername = NormalizeUsername(username);
+            string email = request.Email.Trim();
+            string normalizedEmail = NormalizeEmail(email);
 
-            if (await db.Accounts.AnyAsync(
-                    account => account.NormalizedUsername == normalizedUsername,
+            if (await db.Usuarios.AnyAsync(
+                    account => account.EmailNormalizado == normalizedEmail,
                     cancellationToken))
             {
-                return Conflict("Este nome de usuário já está em uso.");
+                return Conflict("Este e-mail já está cadastrado.");
             }
 
             string recoveryCode = CreateRecoveryCode();
-            var account = new Account
+            var account = new Usuario
             {
                 Id = Guid.NewGuid(),
-                OwnerId = ownerId,
-                Username = username,
-                NormalizedUsername = normalizedUsername,
-                PasswordHash = string.Empty,
-                RecoveryCodeHash = string.Empty,
-                SecurityStamp = CreateRandomToken(),
-                CreatedAt = DateTimeOffset.UtcNow
+                IdProprietario = ownerId,
+                Email = email,
+                EmailNormalizado = normalizedEmail,
+                HashSenha = string.Empty,
+                HashCodigoRecuperacao = string.Empty,
+                SeloSeguranca = CreateRandomToken(),
+                CriadoEm = DateTimeOffset.UtcNow
             };
-            account.PasswordHash = passwordHasher.HashPassword(account, request.Password);
-            account.RecoveryCodeHash = passwordHasher.HashPassword(
+            account.HashSenha = passwordHasher.HashPassword(account, request.Senha);
+            account.HashCodigoRecuperacao = passwordHasher.HashPassword(
                 account,
                 NormalizeRecoveryCode(recoveryCode));
 
-            db.Accounts.Add(account);
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            db.Usuarios.Add(account);
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
+                await db.LinksEncurtados
+                    .Where(link => link.IdProprietario == ownerId && link.IdUsuario == null)
+                    .ExecuteUpdateAsync(
+                        setters => setters.SetProperty(link => link.IdUsuario, account.Id),
+                        cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
             {
-                return Conflict("Este nome de usuário já está em uso.");
+                await transaction.RollbackAsync(cancellationToken);
+                return Conflict("Este e-mail já está cadastrado.");
             }
 
-            await SignInAsync(context, account.OwnerId, account);
-            return Results.Created("/api/v1/auth/session", new { account.Username, recoveryCode });
+            await SignInAsync(context, account.IdProprietario, account);
+            return Results.Created("/api/v1/auth/session", new { account.Email, recoveryCode });
         })
         .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy)
         .RequireRateLimiting("AccountPolicy")
@@ -125,32 +133,32 @@ public static class AuthEndpoints
         .WithSummary("Transforma a sessão visitante em uma conta opcional");
 
         group.MapPost("/login", async Task<IResult> (
-            LoginAccountRequest request,
-            IValidator<LoginAccountRequest> validator,
+            LoginRequest request,
+            IValidator<LoginRequest> validator,
             ClaimsPrincipal user,
             HttpContext context,
             LinkPulseDbContext db,
-            IPasswordHasher<Account> passwordHasher,
-            AccountCredentialTimingService timingService,
+            IPasswordHasher<Usuario> passwordHasher,
+            AuthCredentialTimingService timingService,
             CancellationToken cancellationToken) =>
         {
             var validation = await validator.ValidateAsync(request, cancellationToken);
             if (!validation.IsValid)
                 return InvalidCredentials();
 
-            string normalizedUsername = NormalizeUsername(request.Username);
-            var account = await db.Accounts.FirstOrDefaultAsync(
-                candidate => candidate.NormalizedUsername == normalizedUsername,
+            string normalizedEmail = NormalizeEmail(request.Email);
+            var account = await db.Usuarios.FirstOrDefaultAsync(
+                candidate => candidate.EmailNormalizado == normalizedEmail,
                 cancellationToken);
 
             if (account is null)
             {
-                timingService.VerifyUnknownPassword(request.Password);
+                timingService.VerificarSenhaDesconhecida(request.Senha);
                 return InvalidCredentials();
             }
 
             var now = DateTimeOffset.UtcNow;
-            if (account.LockoutEnd is { } lockoutEnd && lockoutEnd > now)
+            if (account.BloqueadoAte is { } lockoutEnd && lockoutEnd > now)
             {
                 context.Response.Headers.RetryAfter = Math.Ceiling((lockoutEnd - now).TotalSeconds).ToString();
                 return AccountLocked();
@@ -158,32 +166,32 @@ public static class AuthEndpoints
 
             var passwordResult = passwordHasher.VerifyHashedPassword(
                 account,
-                account.PasswordHash,
-                request.Password);
+                account.HashSenha,
+                request.Senha);
             if (passwordResult == PasswordVerificationResult.Failed)
             {
-                account.FailedLoginAttempts++;
-                if (account.FailedLoginAttempts >= MaximumFailedLoginAttempts)
+                account.TentativasFalhasLogin++;
+                if (account.TentativasFalhasLogin >= MaximumFailedLoginAttempts)
                 {
-                    account.FailedLoginAttempts = 0;
-                    account.LockoutEnd = now.Add(LockoutDuration);
+                    account.TentativasFalhasLogin = 0;
+                    account.BloqueadoAte = now.Add(LockoutDuration);
                 }
 
                 await db.SaveChangesAsync(cancellationToken);
-                return account.LockoutEnd > now ? AccountLocked() : InvalidCredentials();
+                return account.BloqueadoAte > now ? AccountLocked() : InvalidCredentials();
             }
 
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            await MergeGuestLinksAsync(user, account.OwnerId, db, cancellationToken);
+            await MergeGuestLinksAsync(user, account, db, cancellationToken);
 
-            account.FailedLoginAttempts = 0;
-            account.LockoutEnd = null;
+            account.TentativasFalhasLogin = 0;
+            account.BloqueadoAte = null;
             if (passwordResult == PasswordVerificationResult.SuccessRehashNeeded)
-                account.PasswordHash = passwordHasher.HashPassword(account, request.Password);
+                account.HashSenha = passwordHasher.HashPassword(account, request.Senha);
 
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            await SignInAsync(context, account.OwnerId, account);
+            await SignInAsync(context, account.IdProprietario, account);
             return Results.NoContent();
         })
         .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy)
@@ -191,55 +199,156 @@ public static class AuthEndpoints
         .WithName("v1_LoginAccount")
         .WithSummary("Entra em uma conta opcional e preserva links da sessão visitante");
 
-        group.MapPost("/recover", async Task<IResult> (
-            RecoverAccountRequest request,
-            IValidator<RecoverAccountRequest> validator,
+        group.MapPost("/forgot-password", async Task<IResult> (
+            EsqueciSenhaRequest request,
+            IValidator<EsqueciSenhaRequest> validator,
+            LinkPulseDbContext db,
+            AuthCredentialTimingService timingService,
+            PasswordResetTokenService tokenService,
+            IAuthEmailSender emailSender,
+            ILogger<PasswordResetTokenService> logger,
+            CancellationToken cancellationToken) =>
+        {
+            var validation = await validator.ValidateAsync(request, cancellationToken);
+            if (!validation.IsValid)
+                return Results.ValidationProblem(validation.ToDictionary());
+
+            if (!emailSender.IsConfigured)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status503ServiceUnavailable,
+                    title: "Recuperação por e-mail indisponível",
+                    detail: "Configure o provedor de e-mail ou use seu código de recuperação.");
+            }
+
+            string normalizedEmail = NormalizeEmail(request.Email);
+            var account = await db.Usuarios.AsNoTracking().FirstOrDefaultAsync(
+                candidate => candidate.EmailNormalizado == normalizedEmail,
+                cancellationToken);
+
+            if (account is null)
+            {
+                timingService.VerificarSenhaDesconhecida(request.Email);
+                return PasswordResetRequested();
+            }
+
+            string token = tokenService.Create(account);
+            try
+            {
+                await emailSender.SendPasswordResetAsync(account.Email, token, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogError(
+                    exception,
+                    "Falha ao enviar a redefinição de senha da conta {AccountId}.",
+                    account.Id);
+            }
+
+            return PasswordResetRequested();
+        })
+        .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy)
+        .RequireRateLimiting("AccountPolicy")
+        .WithName("v1_RequestPasswordReset")
+        .WithSummary("Envia um link temporário para redefinir a senha");
+
+        group.MapPost("/reset-password", async Task<IResult> (
+            RedefinirSenhaRequest request,
+            IValidator<RedefinirSenhaRequest> validator,
             ClaimsPrincipal user,
             HttpContext context,
             LinkPulseDbContext db,
-            IPasswordHasher<Account> passwordHasher,
-            AccountCredentialTimingService timingService,
+            IPasswordHasher<Usuario> passwordHasher,
+            PasswordResetTokenService tokenService,
+            CancellationToken cancellationToken) =>
+        {
+            var validation = await validator.ValidateAsync(request, cancellationToken);
+            if (!validation.IsValid)
+                return Results.ValidationProblem(validation.ToDictionary());
+
+            if (!tokenService.TryRead(request.Token, out Guid accountId, out string securityStamp))
+                return InvalidPasswordResetToken();
+
+            var account = await db.Usuarios.FirstOrDefaultAsync(
+                candidate => candidate.Id == accountId,
+                cancellationToken);
+            if (account is null ||
+                !PasswordResetTokenService.SeloSegurancaConfere(account.SeloSeguranca, securityStamp))
+            {
+                return InvalidPasswordResetToken();
+            }
+
+            string replacementRecoveryCode = CreateRecoveryCode();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await MergeGuestLinksAsync(user, account, db, cancellationToken);
+
+            account.HashSenha = passwordHasher.HashPassword(account, request.NovaSenha);
+            account.HashCodigoRecuperacao = passwordHasher.HashPassword(
+                account,
+                NormalizeRecoveryCode(replacementRecoveryCode));
+            account.SeloSeguranca = CreateRandomToken();
+            account.TentativasFalhasLogin = 0;
+            account.BloqueadoAte = null;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            await SignInAsync(context, account.IdProprietario, account);
+            return Results.Ok(new { account.Email, recoveryCode = replacementRecoveryCode });
+        })
+        .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy)
+        .RequireRateLimiting("AccountPolicy")
+        .WithName("v1_ResetPassword")
+        .WithSummary("Redefine a senha usando um link temporário de uso único");
+
+        group.MapPost("/recover", async Task<IResult> (
+            RecuperarUsuarioRequest request,
+            IValidator<RecuperarUsuarioRequest> validator,
+            ClaimsPrincipal user,
+            HttpContext context,
+            LinkPulseDbContext db,
+            IPasswordHasher<Usuario> passwordHasher,
+            AuthCredentialTimingService timingService,
             CancellationToken cancellationToken) =>
         {
             var validation = await validator.ValidateAsync(request, cancellationToken);
             if (!validation.IsValid)
                 return InvalidRecovery();
 
-            string normalizedUsername = NormalizeUsername(request.Username);
-            string normalizedRecoveryCode = NormalizeRecoveryCode(request.RecoveryCode);
-            var account = await db.Accounts.FirstOrDefaultAsync(
-                candidate => candidate.NormalizedUsername == normalizedUsername,
+            string normalizedEmail = NormalizeEmail(request.Email);
+            string normalizedRecoveryCode = NormalizeRecoveryCode(request.CodigoRecuperacao);
+            var account = await db.Usuarios.FirstOrDefaultAsync(
+                candidate => candidate.EmailNormalizado == normalizedEmail,
                 cancellationToken);
 
             if (account is null)
             {
-                timingService.VerifyUnknownPassword(normalizedRecoveryCode);
+                timingService.VerificarSenhaDesconhecida(normalizedRecoveryCode);
                 return InvalidRecovery();
             }
 
             var recoveryResult = passwordHasher.VerifyHashedPassword(
                 account,
-                account.RecoveryCodeHash,
+                account.HashCodigoRecuperacao,
                 normalizedRecoveryCode);
             if (recoveryResult == PasswordVerificationResult.Failed)
                 return InvalidRecovery();
 
             string replacementRecoveryCode = CreateRecoveryCode();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            await MergeGuestLinksAsync(user, account.OwnerId, db, cancellationToken);
+            await MergeGuestLinksAsync(user, account, db, cancellationToken);
 
-            account.PasswordHash = passwordHasher.HashPassword(account, request.NewPassword);
-            account.RecoveryCodeHash = passwordHasher.HashPassword(
+            account.HashSenha = passwordHasher.HashPassword(account, request.NovaSenha);
+            account.HashCodigoRecuperacao = passwordHasher.HashPassword(
                 account,
                 NormalizeRecoveryCode(replacementRecoveryCode));
-            account.SecurityStamp = CreateRandomToken();
-            account.FailedLoginAttempts = 0;
-            account.LockoutEnd = null;
+            account.SeloSeguranca = CreateRandomToken();
+            account.TentativasFalhasLogin = 0;
+            account.BloqueadoAte = null;
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            await SignInAsync(context, account.OwnerId, account);
-            return Results.Ok(new { account.Username, recoveryCode = replacementRecoveryCode });
+            await SignInAsync(context, account.IdProprietario, account);
+            return Results.Ok(new { account.Email, recoveryCode = replacementRecoveryCode });
         })
         .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy)
         .RequireRateLimiting("AccountPolicy")
@@ -247,12 +356,12 @@ public static class AuthEndpoints
         .WithSummary("Redefine a senha usando o código de recuperação e rotaciona o código");
 
         group.MapPost("/change-password", async Task<IResult> (
-            ChangePasswordRequest request,
-            IValidator<ChangePasswordRequest> validator,
+            AlterarSenhaRequest request,
+            IValidator<AlterarSenhaRequest> validator,
             ClaimsPrincipal user,
             HttpContext context,
             LinkPulseDbContext db,
-            IPasswordHasher<Account> passwordHasher,
+            IPasswordHasher<Usuario> passwordHasher,
             CancellationToken cancellationToken) =>
         {
             var validation = await validator.ValidateAsync(request, cancellationToken);
@@ -265,15 +374,15 @@ public static class AuthEndpoints
 
             var passwordResult = passwordHasher.VerifyHashedPassword(
                 account,
-                account.PasswordHash,
-                request.CurrentPassword);
+                account.HashSenha,
+                request.SenhaAtual);
             if (passwordResult == PasswordVerificationResult.Failed)
                 return InvalidCredentials();
 
-            account.PasswordHash = passwordHasher.HashPassword(account, request.NewPassword);
-            account.SecurityStamp = CreateRandomToken();
+            account.HashSenha = passwordHasher.HashPassword(account, request.NovaSenha);
+            account.SeloSeguranca = CreateRandomToken();
             await db.SaveChangesAsync(cancellationToken);
-            await SignInAsync(context, account.OwnerId, account);
+            await SignInAsync(context, account.IdProprietario, account);
             return Results.NoContent();
         })
         .RequireAuthorization(AnonymousSessionDefaults.AuthorizationPolicy)
@@ -291,7 +400,7 @@ public static class AuthEndpoints
             if (account is null)
                 return Results.Unauthorized();
 
-            account.SecurityStamp = CreateRandomToken();
+            account.SeloSeguranca = CreateRandomToken();
             await db.SaveChangesAsync(cancellationToken);
             await SignInAsync(context, CreateRandomToken());
             return Results.NoContent();
@@ -301,12 +410,12 @@ public static class AuthEndpoints
         .WithSummary("Invalida todas as sessões da conta e continua como visitante");
 
         group.MapDelete("/account", async Task<IResult> (
-            [FromBody] DeleteAccountRequest request,
-            IValidator<DeleteAccountRequest> validator,
+            [FromBody] ExcluirUsuarioRequest request,
+            IValidator<ExcluirUsuarioRequest> validator,
             ClaimsPrincipal user,
             HttpContext context,
             LinkPulseDbContext db,
-            IPasswordHasher<Account> passwordHasher,
+            IPasswordHasher<Usuario> passwordHasher,
             LinkCache cache,
             CancellationToken cancellationToken) =>
         {
@@ -320,19 +429,19 @@ public static class AuthEndpoints
 
             var passwordResult = passwordHasher.VerifyHashedPassword(
                 account,
-                account.PasswordHash,
-                request.Password);
+                account.HashSenha,
+                request.Senha);
             if (passwordResult == PasswordVerificationResult.Failed)
                 return InvalidCredentials();
 
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            await db.Clicks
-                .Where(click => click.Link.OwnerId == account.OwnerId)
+            await db.Cliques
+                .Where(click => click.LinkEncurtado.IdProprietario == account.IdProprietario)
                 .ExecuteDeleteAsync(cancellationToken);
-            await db.Links
-                .Where(link => link.OwnerId == account.OwnerId)
+            await db.LinksEncurtados
+                .Where(link => link.IdProprietario == account.IdProprietario)
                 .ExecuteDeleteAsync(cancellationToken);
-            db.Accounts.Remove(account);
+            db.Usuarios.Remove(account);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
@@ -372,12 +481,12 @@ public static class AuthEndpoints
     private static string NormalizeRecoveryCode(string recoveryCode) =>
         recoveryCode.Replace("-", string.Empty, StringComparison.Ordinal).Trim().ToUpperInvariant();
 
-    private static string NormalizeUsername(string username) =>
-        username.Trim().Normalize().ToUpperInvariant();
+    private static string NormalizeEmail(string email) =>
+        email.Trim().Normalize().ToUpperInvariant();
 
     private static async Task MergeGuestLinksAsync(
         ClaimsPrincipal user,
-        string destinationOwnerId,
+        Usuario destinationAccount,
         LinkPulseDbContext db,
         CancellationToken cancellationToken)
     {
@@ -385,17 +494,28 @@ public static class AuthEndpoints
             return;
 
         string currentOwnerId = AnonymousSessionDefaults.GetOwnerId(user);
-        if (currentOwnerId == destinationOwnerId)
-            return;
+        if (db.Database.IsNpgsql())
+        {
+            /* A troca de proprietário cruza a fronteira da RLS somente nesta transação. */
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                SELECT
+                    set_config('linkpulse.escopo', 'interno', true),
+                    set_config('linkpulse.id_proprietario', '', true);
+                """,
+                cancellationToken);
+        }
 
-        await db.Links
-            .Where(link => link.OwnerId == currentOwnerId)
+        await db.LinksEncurtados
+            .Where(link => link.IdProprietario == currentOwnerId)
             .ExecuteUpdateAsync(
-                setters => setters.SetProperty(link => link.OwnerId, destinationOwnerId),
+                setters => setters
+                    .SetProperty(link => link.IdProprietario, destinationAccount.IdProprietario)
+                    .SetProperty(link => link.IdUsuario, destinationAccount.Id),
                 cancellationToken);
     }
 
-    private static async Task<Account?> FindCurrentAccountAsync(
+    private static async Task<Usuario?> FindCurrentAccountAsync(
         ClaimsPrincipal user,
         LinkPulseDbContext db,
         CancellationToken cancellationToken)
@@ -404,7 +524,7 @@ public static class AuthEndpoints
         if (!Guid.TryParse(accountIdValue, out Guid accountId))
             return null;
 
-        return await db.Accounts.FirstOrDefaultAsync(
+        return await db.Usuarios.FirstOrDefaultAsync(
             account => account.Id == accountId,
             cancellationToken);
     }
@@ -412,14 +532,14 @@ public static class AuthEndpoints
     private static async Task SignInAsync(
         HttpContext context,
         string ownerId,
-        Account? account = null)
+        Usuario? account = null)
     {
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, ownerId) };
         if (account is not null)
         {
-            claims.Add(new Claim(ClaimTypes.Name, account.Username));
+            claims.Add(new Claim(ClaimTypes.Name, account.Email));
             claims.Add(new Claim(AnonymousSessionDefaults.AccountIdClaim, account.Id.ToString()));
-            claims.Add(new Claim(AnonymousSessionDefaults.SecurityStampClaim, account.SecurityStamp));
+            claims.Add(new Claim(AnonymousSessionDefaults.SecurityStampClaim, account.SeloSeguranca));
         }
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
@@ -441,12 +561,22 @@ public static class AuthEndpoints
     private static IResult InvalidCredentials() => Results.Problem(
         statusCode: StatusCodes.Status401Unauthorized,
         title: "Não foi possível entrar",
-        detail: "Nome de usuário ou senha incorretos.");
+        detail: "E-mail ou senha incorretos.");
 
     private static IResult InvalidRecovery() => Results.Problem(
         statusCode: StatusCodes.Status401Unauthorized,
         title: "Não foi possível recuperar a conta",
-        detail: "Nome de usuário ou código de recuperação incorretos.");
+        detail: "E-mail ou código de recuperação incorretos.");
+
+    private static IResult InvalidPasswordResetToken() => Results.Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Link de redefinição inválido",
+        detail: "Solicite um novo link. Este link expirou, já foi utilizado ou não é válido.");
+
+    private static IResult PasswordResetRequested() => Results.Accepted(value: new
+    {
+        message = "Se houver uma conta com este e-mail, você receberá um link para redefinir a senha."
+    });
 
     private static IResult AccountLocked() => Results.Problem(
         statusCode: StatusCodes.Status429TooManyRequests,

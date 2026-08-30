@@ -18,6 +18,11 @@ public static class AnonymousSessionDefaults
     public static string GetOwnerId(ClaimsPrincipal user) =>
         user.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new InvalidOperationException("A sessão não possui um identificador de proprietário.");
+
+    public static Guid? GetAccountId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(AccountIdClaim), out Guid accountId)
+            ? accountId
+            : null;
 }
 
 public sealed class SessionCookieEvents(LinkPulseDbContext db) : CookieAuthenticationEvents
@@ -43,10 +48,10 @@ public sealed class SessionCookieEvents(LinkPulseDbContext db) : CookieAuthentic
         string? presentedStamp = context.Principal?.FindFirstValue(AnonymousSessionDefaults.SecurityStampClaim);
         bool validAccountId = Guid.TryParse(accountIdValue, out Guid accountId);
         string? currentStamp = validAccountId
-            ? await db.Accounts
+            ? await db.Usuarios
                 .AsNoTracking()
                 .Where(account => account.Id == accountId)
-                .Select(account => account.SecurityStamp)
+                .Select(account => account.SeloSeguranca)
                 .FirstOrDefaultAsync(context.HttpContext.RequestAborted)
             : null;
 

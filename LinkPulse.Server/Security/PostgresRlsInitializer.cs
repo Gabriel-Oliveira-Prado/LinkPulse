@@ -1,69 +1,73 @@
 using LinkPulse.Server.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace LinkPulse.Server.Security;
 
 public static class PostgresRlsInitializer
 {
-    public static async Task InitializeAsync(LinkPulseDbContext db, CancellationToken cancellationToken = default)
+    public const string RuntimeRole = "linkpulse_app";
+
+    public static async Task ProvisionRuntimeRoleAsync(
+        LinkPulseDbContext db,
+        string appRolePassword,
+        CancellationToken cancellationToken = default)
     {
-        await db.Database.EnsureCreatedAsync(cancellationToken);
-        await db.Database.ExecuteSqlRawAsync(Sql, cancellationToken);
+        if (string.IsNullOrWhiteSpace(appRolePassword) || appRolePassword.Length < 24)
+        {
+            throw new InvalidOperationException(
+                "Database:AppRolePassword deve possuir pelo menos 24 caracteres.");
+        }
+
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await using (var passwordCommand = db.Database.GetDbConnection().CreateCommand())
+            {
+                passwordCommand.Transaction = transaction.GetDbTransaction();
+                passwordCommand.CommandText =
+                    "SELECT set_config('linkpulse.bootstrap_password', @password, true);";
+                var parameter = passwordCommand.CreateParameter();
+                parameter.ParameterName = "password";
+                parameter.Value = appRolePassword;
+                passwordCommand.Parameters.Add(parameter);
+                await passwordCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await db.Database.ExecuteSqlRawAsync(RuntimeRoleSql, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 
-    private const string Sql = """
-        ALTER TABLE "Clicks"
-          ADD COLUMN IF NOT EXISTS "AccessSource" character varying(20) NOT NULL DEFAULT 'direct';
-        ALTER TABLE "PendingClicks"
-          ADD COLUMN IF NOT EXISTS "AccessSource" character varying(20) NOT NULL DEFAULT 'direct';
-        CREATE INDEX IF NOT EXISTS "IX_Clicks_LinkId_AccessSource"
-          ON "Clicks" ("LinkId", "AccessSource");
+    private const string RuntimeRoleSql = """
+        DO $role$
+        BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'linkpulse_app') THEN
+            CREATE ROLE linkpulse_app
+              LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+          END IF;
 
-        ALTER TABLE "Links" ENABLE ROW LEVEL SECURITY;
-        ALTER TABLE "Clicks" ENABLE ROW LEVEL SECURITY;
-        ALTER TABLE "PendingClicks" ENABLE ROW LEVEL SECURITY;
-        ALTER TABLE "Links" FORCE ROW LEVEL SECURITY;
-        ALTER TABLE "Clicks" FORCE ROW LEVEL SECURITY;
-        ALTER TABLE "PendingClicks" FORCE ROW LEVEL SECURITY;
+          EXECUTE format(
+            'ALTER ROLE linkpulse_app WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD %L',
+            current_setting('linkpulse.bootstrap_password'));
+          EXECUTE format(
+            'GRANT CONNECT ON DATABASE %I TO linkpulse_app',
+            current_database());
+        END
+        $role$;
 
-        DROP POLICY IF EXISTS linkpulse_links_select ON "Links";
-        DROP POLICY IF EXISTS linkpulse_links_insert ON "Links";
-        DROP POLICY IF EXISTS linkpulse_links_update ON "Links";
-        DROP POLICY IF EXISTS linkpulse_links_delete ON "Links";
-        CREATE POLICY linkpulse_links_select ON "Links" FOR SELECT
-          USING (NULLIF(current_setting('linkpulse.owner_id', true), '') IS NULL
-                 OR "OwnerId" = current_setting('linkpulse.owner_id', true));
-        CREATE POLICY linkpulse_links_insert ON "Links" FOR INSERT
-          WITH CHECK (NULLIF(current_setting('linkpulse.owner_id', true), '') IS NULL
-                      OR "OwnerId" = current_setting('linkpulse.owner_id', true));
-        CREATE POLICY linkpulse_links_update ON "Links" FOR UPDATE
-          USING (NULLIF(current_setting('linkpulse.owner_id', true), '') IS NULL
-                 OR "OwnerId" = current_setting('linkpulse.owner_id', true))
-          WITH CHECK (true);
-        CREATE POLICY linkpulse_links_delete ON "Links" FOR DELETE
-          USING (NULLIF(current_setting('linkpulse.owner_id', true), '') IS NULL
-                 OR "OwnerId" = current_setting('linkpulse.owner_id', true));
-
-        DROP POLICY IF EXISTS linkpulse_clicks_owner ON "Clicks";
-        CREATE POLICY linkpulse_clicks_owner ON "Clicks"
-          USING (NULLIF(current_setting('linkpulse.owner_id', true), '') IS NULL OR EXISTS (
-            SELECT 1 FROM "Links"
-            WHERE "Links"."Id" = "Clicks"."LinkId"
-              AND "Links"."OwnerId" = current_setting('linkpulse.owner_id', true)))
-          WITH CHECK (NULLIF(current_setting('linkpulse.owner_id', true), '') IS NULL OR EXISTS (
-            SELECT 1 FROM "Links"
-            WHERE "Links"."Id" = "Clicks"."LinkId"
-              AND "Links"."OwnerId" = current_setting('linkpulse.owner_id', true)));
-
-        DROP POLICY IF EXISTS linkpulse_pending_clicks_owner ON "PendingClicks";
-        CREATE POLICY linkpulse_pending_clicks_owner ON "PendingClicks"
-          USING (NULLIF(current_setting('linkpulse.owner_id', true), '') IS NULL OR EXISTS (
-            SELECT 1 FROM "Links"
-            WHERE "Links"."Id" = "PendingClicks"."LinkId"
-              AND "Links"."OwnerId" = current_setting('linkpulse.owner_id', true)))
-          WITH CHECK (NULLIF(current_setting('linkpulse.owner_id', true), '') IS NULL OR EXISTS (
-            SELECT 1 FROM "Links"
-            WHERE "Links"."Id" = "PendingClicks"."LinkId"
-              AND "Links"."OwnerId" = current_setting('linkpulse.owner_id', true)));
+        GRANT USAGE ON SCHEMA public TO linkpulse_app;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO linkpulse_app;
+        GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO linkpulse_app;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public
+          GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO linkpulse_app;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public
+          GRANT USAGE, SELECT ON SEQUENCES TO linkpulse_app;
+        REVOKE ALL ON TABLE "__EFMigrationsHistory" FROM linkpulse_app;
         """;
 }
