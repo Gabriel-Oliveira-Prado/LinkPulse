@@ -1,5 +1,5 @@
+using LinkPulse.Migrator;
 using LinkPulse.Server.Data;
-using LinkPulse.Server.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -20,6 +20,6 @@ var options = new DbContextOptionsBuilder<LinkPulseDbContext>()
 
 await using var db = new LinkPulseDbContext(options);
 await db.Database.MigrateAsync();
-await PostgresRlsInitializer.ProvisionRuntimeRoleAsync(db, appRolePassword);
+await InicializadorRlsBanco.ProvisionarPerfilAplicacao(db, appRolePassword);
 
 Console.WriteLine("Migrations PostgreSQL e permissões RLS aplicadas com sucesso.");

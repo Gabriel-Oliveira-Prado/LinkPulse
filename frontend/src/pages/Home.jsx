@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Link2, Copy, Check, ExternalLink, Globe, Calendar, Tag, ArrowRight, Clock, Folder, QrCode } from 'lucide-react';
 import { api } from '../lib/api.js';
-import { getShortUrl } from '../lib/linkUrls.js';
+import { obterUrlCurta } from '../lib/linkUrls.js';
 import { Button } from '../components/Button.jsx';
 import { Input } from '../components/Input.jsx';
 import { Card } from '../components/Card.jsx';
 import { PulseLoader } from '../components/PulseLoader.jsx';
 import { QrCodeDialog } from '../components/QrCodeDialog.jsx';
 import { showToast } from '../lib/swal.js';
+import { atingiuLimiteLinksVisitante } from '../lib/limitesLinks.js';
 
-export const Home = ({ onLinkCreated, onViewDashboard }) => {
+export const Home = ({
+  visitante,
+  limiteLinks,
+  onLimiteVisitanteAtingido,
+  onLinkCreated,
+  onViewDashboard
+}) => {
   const [originalUrl, setOriginalUrl] = useState('');
   const [customSlug, setCustomSlug] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
@@ -26,12 +33,14 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
 
   const [recent, setRecent] = useState(null);
   const [recentLoading, setRecentLoading] = useState(true);
+  const [totalLinks, setTotalLinks] = useState(null);
 
-  const loadRecent = async () => {
+  const carregarRecentes = async () => {
     try {
       setRecentLoading(true);
-      const res = await api.getLinks(1, 4);
-      setRecent(res.items || []);
+      const res = await api.obterLinks(1, 4);
+      setRecent(res.itens || []);
+      setTotalLinks(res.totalItens ?? 0);
     } catch {
       setRecent([]);
     } finally {
@@ -40,12 +49,18 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
   };
 
   useEffect(() => {
-    loadRecent();
+    carregarRecentes();
   }, []);
 
-  const handleSubmit = async (e) => {
+  const enviarFormulario = async (e) => {
     e.preventDefault();
     if (!originalUrl.trim()) return;
+
+    if (atingiuLimiteLinksVisitante(visitante, totalLinks, limiteLinks)) {
+      setError(`Você atingiu o limite de ${limiteLinks} links como visitante. Exclua um link ou entre em uma conta para continuar.`);
+      onLimiteVisitanteAtingido?.();
+      return;
+    }
 
     try {
       setLoading(true);
@@ -53,15 +68,15 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
       setCreatedLink(null);
 
       const payload = {
-        originalUrl: originalUrl.trim(),
-        customSlug: customSlug.trim() || undefined,
-        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : undefined,
-        folder: folder.trim() || undefined,
-        tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
-        customDomain: customDomain.trim() || undefined
+        urlOriginal: originalUrl.trim(),
+        codigoPersonalizado: customSlug.trim() || undefined,
+        expiraEm: expiresAt ? new Date(expiresAt).toISOString() : undefined,
+        pasta: folder.trim() || undefined,
+        etiquetas: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+        dominioPersonalizado: customDomain.trim() || undefined
       };
 
-      const result = await api.createLink(payload);
+      const result = await api.criarLink(payload);
       setCreatedLink(result);
       setOriginalUrl('');
       setCustomSlug('');
@@ -71,17 +86,27 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
       setCustomDomain('');
       setShowQrCode(false);
       setShowAdvanced(false);
-      loadRecent();
+      setTotalLinks((totalAtual) => (totalAtual ?? 0) + 1);
+      carregarRecentes();
       showToast({ title: 'Link encurtado com sucesso!', icon: 'success' });
       if (onLinkCreated) onLinkCreated(result);
     } catch (err) {
+      if (err.codigo === 'limite_links_visitante') {
+        setTotalLinks(err.limite ?? limiteLinks);
+      }
       setError(err.message || 'Ocorreu um erro ao encurtar o link.');
     } finally {
       setLoading(false);
     }
   };
 
-  const copyToClipboard = async (url) => {
+  const limiteVisitanteAtingido = atingiuLimiteLinksVisitante(
+    visitante,
+    totalLinks,
+    limiteLinks
+  );
+
+  const copiarParaAreaTransferencia = async (url) => {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -108,7 +133,7 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
         </span>
 
         <Card style={{ borderLeft: '3px solid var(--color-accent)' }}>
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <form onSubmit={enviarFormulario} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
             <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 240px', minWidth: 0, width: '100%' }}>
                 <Input
@@ -123,6 +148,7 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
               <Button
                 type="submit"
                 isLoading={loading}
+                disabled={limiteVisitanteAtingido}
                 icon={<Link2 size={18} />}
                 size="lg"
                 tabIndex={2}
@@ -131,6 +157,24 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
                 Encurtar
               </Button>
             </div>
+
+            {visitante && Number.isInteger(limiteLinks) && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3)', borderRadius: 'var(--radius-main)', backgroundColor: 'var(--color-surface-muted)', color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>
+                <span>
+                  Uso como visitante: <strong>{totalLinks ?? 0} de {limiteLinks} links</strong>. Excluir um link libera uma vaga.
+                </span>
+                {limiteVisitanteAtingido && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={onLimiteVisitanteAtingido}
+                  >
+                    Entrar ou criar conta
+                  </Button>
+                )}
+              </div>
+            )}
 
             <div>
               <button
@@ -211,19 +255,19 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
               </span>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
                 <a
-                  href={getShortUrl(createdLink)}
+                  href={obterUrlCurta(createdLink)}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--color-text-primary)', fontFamily: 'var(--font-mono)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}
                 >
-                  {getShortUrl(createdLink)}
+                  {obterUrlCurta(createdLink)}
                   <ExternalLink size={16} style={{ color: 'var(--color-accent)' }} />
                 </a>
                 <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => copyToClipboard(getShortUrl(createdLink))}
+                    onClick={() => copiarParaAreaTransferencia(obterUrlCurta(createdLink))}
                     icon={copied ? <Check size={16} /> : <Copy size={16} />}
                   >
                     {copied ? 'Copiado' : 'Copiar'}
@@ -285,19 +329,19 @@ export const Home = ({ onLinkCreated, onViewDashboard }) => {
                 >
                   <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                     <a
-                      href={getShortUrl(item)}
+                      href={obterUrlCurta(item)}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-accent)', textDecoration: 'none', fontSize: '0.9rem' }}
                     >
-                      {item.customDomain ? `${item.customDomain}/${item.slug}` : `/r/${item.slug}`}
+                      {item.dominioPersonalizado ? `${item.dominioPersonalizado}/${item.codigo}` : `/r/${item.codigo}`}
                     </a>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={item.originalUrl}>
-                      {item.originalUrl}
+                    <span style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={item.urlOriginal}>
+                      {item.urlOriginal}
                     </span>
                   </div>
                   <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
-                    {item.totalClicks} clique{item.totalClicks === 1 ? '' : 's'}
+                    {item.totalCliques} clique{item.totalCliques === 1 ? '' : 's'}
                   </span>
                 </div>
               ))}

@@ -18,7 +18,7 @@ const LEGAL_PATHS = {
   cookies: '/legal/cookies'
 };
 
-const pageFromPath = () => {
+const obterPaginaPeloCaminho = () => {
   const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
   const match = Object.entries(LEGAL_PATHS)
     .find(([, path]) => currentPath === path);
@@ -52,24 +52,30 @@ const NavLink = ({ active, onClick, icon, children, tabIndex = 0 }) => (
 );
 
 export const App = () => {
-  const [activeTab, setActiveTab] = useState(pageFromPath);
+  const [activeTab, setActiveTab] = useState(obterPaginaPeloCaminho);
   const [selectedSlug, setSelectedSlug] = useState(null);
   const [sessionState, setSessionState] = useState('checking');
-  const [session, setSession] = useState({ isGuest: true, email: null });
+  const [session, setSession] = useState({
+    visitante: true,
+    email: null,
+    limiteLinks: null,
+    retencaoAnalyticsDias: null
+  });
   const [passwordResetToken, setPasswordResetToken] = useState(() =>
     new URLSearchParams(window.location.hash.slice(1)).get('resetToken') || '');
   const [accountDialogOpen, setAccountDialogOpen] = useState(() => Boolean(
     new URLSearchParams(window.location.hash.slice(1)).get('resetToken')));
+  const [motivoDialogoConta, setMotivoDialogoConta] = useState(null);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
 
-    const initializeSession = async () => {
+    const inicializarSessao = async () => {
       try {
-        await api.initializeSecurity();
-        await api.ensureSession();
-        const currentSession = await api.getSession();
+        await api.inicializarSeguranca();
+        await api.garantirSessao();
+        const currentSession = await api.obterSessao();
         if (active) {
           setSession(currentSession);
           setSessionState('ready');
@@ -79,25 +85,25 @@ export const App = () => {
       }
     };
 
-    const handleUnauthorized = () => setSessionState('error');
-    window.addEventListener('linkpulse:unauthorized', handleUnauthorized);
-    initializeSession();
+    const tratarNaoAutorizado = () => setSessionState('error');
+    window.addEventListener('linkpulse:unauthorized', tratarNaoAutorizado);
+    inicializarSessao();
 
     return () => {
       active = false;
-      window.removeEventListener('linkpulse:unauthorized', handleUnauthorized);
+      window.removeEventListener('linkpulse:unauthorized', tratarNaoAutorizado);
     };
   }, []);
 
   useEffect(() => {
-    const handlePopState = () => {
-      setActiveTab(pageFromPath());
+    const tratarHistoricoNavegador = () => {
+      setActiveTab(obterPaginaPeloCaminho());
       setSelectedSlug(null);
       window.scrollTo(0, 0);
     };
 
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', tratarHistoricoNavegador);
+    return () => window.removeEventListener('popstate', tratarHistoricoNavegador);
   }, []);
 
   useEffect(() => {
@@ -110,7 +116,7 @@ export const App = () => {
     document.title = legalTitles[activeTab] ?? 'LinkPulse — Encurtador de URL & Analytics';
   }, [activeTab]);
 
-  const navigateTo = (tab) => {
+  const navegarPara = (tab) => {
     const legalType = tab.startsWith('legal-') ? tab.slice('legal-'.length) : null;
     const nextPath = legalType ? LEGAL_PATHS[legalType] : '/';
 
@@ -123,7 +129,7 @@ export const App = () => {
     window.scrollTo(0, 0);
   };
 
-  const handleSelectStats = (slug) => {
+  const selecionarEstatisticas = (slug) => {
     if (window.location.pathname !== '/') {
       window.history.replaceState({}, '', '/');
     }
@@ -131,30 +137,36 @@ export const App = () => {
     setActiveTab('stats');
   };
 
-  const handleAccountAuthenticated = async () => {
-    const currentSession = await api.getSession();
+  const abrirContaPorLimite = () => {
+    setMotivoDialogoConta('Você pode manter até 3 links como visitante. Entre ou crie uma conta para continuar criando sem esse limite.');
+    setAccountDialogOpen(true);
+  };
+
+  const atualizarContaAutenticada = async () => {
+    const currentSession = await api.obterSessao();
     setSession(currentSession);
     if (passwordResetToken) {
       setPasswordResetToken('');
       window.history.replaceState({}, '', '/');
     }
-    navigateTo('home');
+    navegarPara('home');
   };
 
-  const closeAccountDialog = () => {
+  const fecharDialogoConta = () => {
     setAccountDialogOpen(false);
+    setMotivoDialogoConta(null);
     if (passwordResetToken) {
       setPasswordResetToken('');
       window.history.replaceState({}, '', '/');
     }
   };
 
-  const handleLogout = async () => {
+  const sairDaConta = async () => {
     try {
-      await api.logout();
-      const currentSession = await api.getSession();
+      await api.sair();
+      const currentSession = await api.obterSessao();
       setSession(currentSession);
-      navigateTo('home');
+      navegarPara('home');
     } catch {
       setSessionState('error');
     }
@@ -198,7 +210,7 @@ export const App = () => {
         <div className="header-container">
           <button
             type="button"
-            onClick={() => navigateTo('home')}
+            onClick={() => navegarPara('home')}
             tabIndex={1}
             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
           >
@@ -208,7 +220,7 @@ export const App = () => {
           <nav className="header-nav">
             <NavLink
               active={activeTab === 'home'}
-              onClick={() => navigateTo('home')}
+              onClick={() => navegarPara('home')}
               icon={<PlusCircle size={16} />}
               tabIndex={2}
             >
@@ -217,7 +229,7 @@ export const App = () => {
 
             <NavLink
               active={activeTab === 'dashboard'}
-              onClick={() => navigateTo('dashboard')}
+              onClick={() => navegarPara('dashboard')}
               icon={<LayoutDashboard size={16} />}
               tabIndex={3}
             >
@@ -231,12 +243,15 @@ export const App = () => {
             )}
 
             <div className="account-menu">
-              {session.isGuest ? (
+              {session.visitante ? (
                 <Button
                   variant="secondary"
                   size="sm"
                   icon={<UserRound size={15} />}
-                  onClick={() => setAccountDialogOpen(true)}
+                  onClick={() => {
+                    setMotivoDialogoConta(null);
+                    setAccountDialogOpen(true);
+                  }}
                 >
                   Entrar
                 </Button>
@@ -255,7 +270,7 @@ export const App = () => {
                     variant="ghost"
                     size="sm"
                     icon={<LogOut size={15} />}
-                    onClick={handleLogout}
+                    onClick={sairDaConta}
                     title="Sair da conta e continuar como visitante"
                   >
                     Sair
@@ -271,20 +286,27 @@ export const App = () => {
       <main className="main-container">
         {activeTab === 'home' && (
           <Home
+            visitante={session.visitante}
+            limiteLinks={session.limiteLinks}
+            onLimiteVisitanteAtingido={abrirContaPorLimite}
             onLinkCreated={() => { }}
-            onViewDashboard={() => navigateTo('dashboard')}
+            onViewDashboard={() => navegarPara('dashboard')}
           />
         )}
 
         {activeTab === 'dashboard' && (
-          <Dashboard onSelectStats={handleSelectStats} />
+          <Dashboard
+            onSelectStats={selecionarEstatisticas}
+          />
         )}
 
         {activeTab === 'stats' && selectedSlug && (
           <Suspense fallback={<PulseLoader label="Carregando analíticas..." />}>
             <LinkStats
               slug={selectedSlug}
-              onBack={() => navigateTo('dashboard')}
+              visitante={session.visitante}
+              retencaoAnalyticsDias={session.retencaoAnalyticsDias}
+              onBack={() => navegarPara('dashboard')}
             />
           </Suspense>
         )}
@@ -292,7 +314,7 @@ export const App = () => {
         {activeTab.startsWith('legal-') && (
           <LegalPage
             type={activeTab.slice('legal-'.length)}
-            onBack={() => navigateTo('home')}
+            onBack={() => navegarPara('home')}
           />
         )}
       </main>
@@ -300,13 +322,13 @@ export const App = () => {
       <footer className="site-footer">
         <span>LinkPulse · Encurtador de Links</span>
         <nav aria-label="Informações legais">
-          <a href={LEGAL_PATHS.privacy} onClick={(event) => { event.preventDefault(); navigateTo('legal-privacy'); }}>
+          <a href={LEGAL_PATHS.privacy} onClick={(event) => { event.preventDefault(); navegarPara('legal-privacy'); }}>
             Privacidade
           </a>
-          <a href={LEGAL_PATHS.terms} onClick={(event) => { event.preventDefault(); navigateTo('legal-terms'); }}>
+          <a href={LEGAL_PATHS.terms} onClick={(event) => { event.preventDefault(); navegarPara('legal-terms'); }}>
             Termos de Uso
           </a>
-          <a href={LEGAL_PATHS.cookies} onClick={(event) => { event.preventDefault(); navigateTo('legal-cookies'); }}>
+          <a href={LEGAL_PATHS.cookies} onClick={(event) => { event.preventDefault(); navegarPara('legal-cookies'); }}>
             Cookies
           </a>
         </nav>
@@ -314,16 +336,17 @@ export const App = () => {
 
       {accountDialogOpen && (
         <AccountDialog
-          onClose={closeAccountDialog}
-          onAuthenticated={handleAccountAuthenticated}
+          onClose={fecharDialogoConta}
+          onAuthenticated={atualizarContaAutenticada}
           resetToken={passwordResetToken}
+          motivo={motivoDialogoConta}
         />
       )}
-      {accountSettingsOpen && !session.isGuest && (
+      {accountSettingsOpen && !session.visitante && (
         <AccountSettingsDialog
           email={session.email}
           onClose={() => setAccountSettingsOpen(false)}
-          onSessionChanged={handleAccountAuthenticated}
+          onSessionChanged={atualizarContaAutenticada}
         />
       )}
     </div>

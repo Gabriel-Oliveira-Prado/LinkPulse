@@ -1,5 +1,4 @@
 namespace LinkPulse.Server.Models;
-
 public class LinkEncurtado
 {
     public Guid Id { get; set; }
@@ -9,11 +8,8 @@ public class LinkEncurtado
     public required string UrlOriginal { get; set; }
     public string? DominioPersonalizado { get; set; }
     public string? Pasta { get; set; }
-    public string Etiquetas { get; set; } = string.Empty;
-    public DateTimeOffset CriadoEm { get; set; } = DateTimeOffset.UtcNow;
+    public required string Etiquetas { get; set; }
+    public DateTimeOffset CriadoEm { get; set; }
     public DateTimeOffset? ExpiraEm { get; set; }
     public bool Ativo { get; set; } = true;
-
-    public Usuario? Usuario { get; set; }
-    public ICollection<Clique> Cliques { get; set; } = new List<Clique>();
 }

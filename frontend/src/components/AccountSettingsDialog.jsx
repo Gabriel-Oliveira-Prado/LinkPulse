@@ -14,11 +14,11 @@ export const AccountSettingsDialog = ({ email, onClose, onSessionChanged }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const run = async (operation) => {
+  const executarOperacao = async (operacao) => {
     setLoading(true);
     setError('');
     try {
-      await operation();
+      await operacao();
       await onSessionChanged();
       onClose();
     } catch (requestError) {
@@ -28,22 +28,22 @@ export const AccountSettingsDialog = ({ email, onClose, onSessionChanged }) => {
     }
   };
 
-  const handleChangePassword = async (event) => {
+  const alterarSenha = async (event) => {
     event.preventDefault();
     if (newPassword !== confirmation) {
       setError('As novas senhas não coincidem.');
       return;
     }
-    await run(() => api.changePassword(currentPassword, newPassword));
+    await executarOperacao(() => api.alterarSenha(currentPassword, newPassword));
   };
 
-  const handleDelete = async (event) => {
+  const excluirConta = async (event) => {
     event.preventDefault();
     if (!deleteConfirmed) {
       setError('Confirme que deseja excluir permanentemente a conta.');
       return;
     }
-    await run(() => api.deleteAccount(currentPassword));
+    await executarOperacao(() => api.excluirConta(currentPassword));
   };
 
   return (
@@ -76,7 +76,7 @@ export const AccountSettingsDialog = ({ email, onClose, onSessionChanged }) => {
       )}
 
       {view === 'password' && (
-        <form className="account-dialog__form account-settings-form" onSubmit={handleChangePassword}>
+        <form className="account-dialog__form account-settings-form" onSubmit={alterarSenha}>
           <p className="account-dialog__description">Use uma nova senha com pelo menos 12 caracteres.</p>
           <PasswordInput label="Senha atual" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required autoFocus />
           <PasswordInput label="Nova senha" autoComplete="new-password" minLength={12} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
@@ -97,13 +97,13 @@ export const AccountSettingsDialog = ({ email, onClose, onSessionChanged }) => {
             Todos os cookies desta conta serão invalidados. Você continuará como visitante neste navegador.
           </p>
           {error && <div className="account-dialog__error" role="alert">{error}</div>}
-          <Button type="button" isLoading={loading} onClick={() => run(() => api.revokeSessions())}>Encerrar todas as sessões</Button>
+          <Button type="button" isLoading={loading} onClick={() => executarOperacao(() => api.revogarSessoes())}>Encerrar todas as sessões</Button>
           <Button type="button" variant="ghost" onClick={() => setView('main')}>Cancelar</Button>
         </div>
       )}
 
       {view === 'delete' && (
-        <form className="account-dialog__form account-settings-form" onSubmit={handleDelete}>
+        <form className="account-dialog__form account-settings-form" onSubmit={excluirConta}>
           <p className="account-dialog__description">
             Esta operação não pode ser desfeita. Todos os links e analytics da conta serão apagados.
           </p>

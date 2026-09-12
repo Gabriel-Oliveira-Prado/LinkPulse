@@ -3,7 +3,7 @@ const API_ROOT = `${API_BASE_URL}/api/v1`;
 const DEFAULT_TIMEOUT_MS = 10000;
 let csrfToken = null;
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
+async function requisitarComTempoLimite(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -24,11 +24,12 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_M
   }
 }
 
-async function handleResponse(response, notifyUnauthorized = true) {
+async function tratarResposta(response, notificarNaoAutorizado = true) {
   if (!response.ok) {
     let errorMessage = `Erro HTTP ${response.status}`;
+    let errorData = null;
     try {
-      const errorData = await response.json();
+      errorData = await response.json();
       if (errorData.detail) {
         errorMessage = errorData.detail;
       } else if (errorData.title) {
@@ -44,7 +45,9 @@ async function handleResponse(response, notifyUnauthorized = true) {
     }
     const error = new Error(errorMessage);
     error.status = response.status;
-    if (response.status === 401 && notifyUnauthorized) {
+    error.codigo = errorData?.codigo;
+    error.limite = errorData?.limite;
+    if (response.status === 401 && notificarNaoAutorizado) {
       window.dispatchEvent(new CustomEvent('linkpulse:unauthorized'));
     }
     throw error;
@@ -57,205 +60,212 @@ async function handleResponse(response, notifyUnauthorized = true) {
   return response.json();
 }
 
-async function refreshCsrfToken() {
-  const response = await fetchWithTimeout(`${API_ROOT}/auth/csrf`);
-  const data = await handleResponse(response);
+async function atualizarTokenCsrf() {
+  const response = await requisitarComTempoLimite(`${API_ROOT}/auth/csrf`);
+  const data = await tratarResposta(response);
   csrfToken = data.token;
   return csrfToken;
 }
 
-async function securityHeaders(headers = {}) {
-  const token = csrfToken || await refreshCsrfToken();
+async function cabecalhosSeguranca(headers = {}) {
+  const token = csrfToken || await atualizarTokenCsrf();
   return { ...headers, 'X-CSRF-TOKEN': token };
 }
 
 export const api = {
-  async initializeSecurity() {
-    await refreshCsrfToken();
+  async inicializarSeguranca() {
+    await atualizarTokenCsrf();
   },
 
-  async getSession() {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/session`);
-    return handleResponse(response);
+  async obterSessao() {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/session`);
+    return tratarResposta(response);
   },
 
-  async ensureSession() {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/session`, {
+  async garantirSessao() {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/session`, {
       method: 'POST',
-      headers: await securityHeaders()
+      headers: await cabecalhosSeguranca()
     });
-    await handleResponse(response);
+    await tratarResposta(response);
     /* O token antiforgery pertence à identidade da sessão atual. */
-    await refreshCsrfToken();
+    await atualizarTokenCsrf();
   },
 
-  async register(email, password) {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/register`, {
+  async cadastrar(email, senha) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/register`, {
       method: 'POST',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ email, password })
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ email, senha })
     });
-    const result = await handleResponse(response, false);
-    await refreshCsrfToken();
+    const result = await tratarResposta(response, false);
+    await atualizarTokenCsrf();
     return result;
   },
 
-  async login(email, password) {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/login`, {
+  async entrar(email, senha) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/login`, {
       method: 'POST',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ email, password })
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ email, senha })
     });
-    const result = await handleResponse(response, false);
-    await refreshCsrfToken();
+    const result = await tratarResposta(response, false);
+    await atualizarTokenCsrf();
     return result;
   },
 
-  async forgotPassword(email) {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/forgot-password`, {
+  async solicitarRedefinicaoSenha(email) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/forgot-password`, {
       method: 'POST',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ email })
     });
-    return handleResponse(response, false);
+    return tratarResposta(response, false);
   },
 
-  async resetPassword(token, newPassword) {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/reset-password`, {
+  async redefinirSenha(token, novaSenha) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/reset-password`, {
       method: 'POST',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ token, newPassword })
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ token, novaSenha })
     });
-    const result = await handleResponse(response, false);
-    await refreshCsrfToken();
+    const result = await tratarResposta(response, false);
+    await atualizarTokenCsrf();
     return result;
   },
 
-  async recover(email, recoveryCode, newPassword) {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/recover`, {
+  async recuperarConta(email, codigoRecuperacao, novaSenha) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/recover`, {
       method: 'POST',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ email, recoveryCode, newPassword })
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ email, codigoRecuperacao, novaSenha })
     });
-    const result = await handleResponse(response, false);
-    await refreshCsrfToken();
+    const result = await tratarResposta(response, false);
+    await atualizarTokenCsrf();
     return result;
   },
 
-  async changePassword(currentPassword, newPassword) {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/change-password`, {
+  async alterarSenha(senhaAtual, novaSenha) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/change-password`, {
       method: 'POST',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ currentPassword, newPassword })
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ senhaAtual, novaSenha })
     });
-    const result = await handleResponse(response, false);
-    await refreshCsrfToken();
+    const result = await tratarResposta(response, false);
+    await atualizarTokenCsrf();
     return result;
   },
 
-  async revokeSessions() {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/revoke-sessions`, {
+  async revogarSessoes() {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/revoke-sessions`, {
       method: 'POST',
-      headers: await securityHeaders()
+      headers: await cabecalhosSeguranca()
     });
-    const result = await handleResponse(response);
-    await refreshCsrfToken();
+    const result = await tratarResposta(response);
+    await atualizarTokenCsrf();
     return result;
   },
 
-  async deleteAccount(password) {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/account`, {
+  async excluirConta(senha) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/account`, {
       method: 'DELETE',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ password, confirm: true })
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ senha, confirmar: true })
     });
-    const result = await handleResponse(response, false);
-    await refreshCsrfToken();
+    const result = await tratarResposta(response, false);
+    await atualizarTokenCsrf();
     return result;
   },
 
-  async logout() {
-    const response = await fetchWithTimeout(`${API_ROOT}/auth/logout`, {
+  async sair() {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/logout`, {
       method: 'POST',
-      headers: await securityHeaders()
+      headers: await cabecalhosSeguranca()
     });
-    const result = await handleResponse(response);
-    await refreshCsrfToken();
+    const result = await tratarResposta(response);
+    await atualizarTokenCsrf();
     return result;
   },
 
-  async createLink(payload) {
-    const response = await fetchWithTimeout(`${API_ROOT}/links`, {
+  async criarLink(payload) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links`, {
       method: 'POST',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload)
     });
-    return handleResponse(response);
+    return tratarResposta(response);
   },
 
-  async getLinks(page = 1, pageSize = 10, filters = {}) {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-    Object.entries(filters).forEach(([key, value]) => {
+  async obterLinks(pagina = 1, tamanhoPagina = 10, filtros = {}) {
+    const params = new URLSearchParams({
+      pagina: String(pagina),
+      tamanhoPagina: String(tamanhoPagina)
+    });
+    Object.entries(filtros).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '' && value !== 'all') {
         params.set(key, String(value));
       }
     });
-    const response = await fetchWithTimeout(`${API_ROOT}/links?${params}`);
-    return handleResponse(response);
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links?${params}`);
+    return tratarResposta(response);
   },
 
-  async getLinkStats(slug, days = 30) {
-    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/stats?days=${days}`);
-    return handleResponse(response);
+  async obterEstatisticasLink(slug, dias = 30) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}/stats?dias=${dias}`);
+    return tratarResposta(response);
   },
 
-  async updateLinkMetadata(slug, folder, tags, customDomain = null) {
-    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/metadata`, {
+  async atualizarMetadadosLink(slug, pasta, etiquetas, dominioPersonalizado = null) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}/metadata`, {
       method: 'PATCH',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ folder: folder || null, tags, customDomain: customDomain || null })
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        pasta: pasta || null,
+        etiquetas,
+        dominioPersonalizado: dominioPersonalizado || null
+      })
     });
-    return handleResponse(response);
+    return tratarResposta(response);
   },
 
-  async downloadLinksCsv() {
-    const response = await fetchWithTimeout(`${API_ROOT}/links/export.csv`);
+  async baixarLinksCsv() {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links/export.csv`);
     if (!response.ok) {
-      await handleResponse(response);
+      await tratarResposta(response);
     }
     return response.blob();
   },
 
-  async toggleLink(slug) {
-    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/toggle`, {
+  async alternarLink(slug) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}/toggle`, {
       method: 'PATCH',
-      headers: await securityHeaders()
+      headers: await cabecalhosSeguranca()
     });
-    return handleResponse(response);
+    return tratarResposta(response);
   },
 
-  async updateLinkExpiration(slug, expiresAt) {
-    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}/expiration`, {
+  async atualizarExpiracaoLink(slug, expiraEm) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}/expiration`, {
       method: 'PATCH',
-      headers: await securityHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ expiresAt })
+      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expiraEm })
     });
-    return handleResponse(response);
+    return tratarResposta(response);
   },
 
-  async deleteLink(slug) {
-    const response = await fetchWithTimeout(`${API_ROOT}/links/${encodeURIComponent(slug)}`, {
+  async excluirLink(slug) {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}`, {
       method: 'DELETE',
-      headers: await securityHeaders()
+      headers: await cabecalhosSeguranca()
     });
-    return handleResponse(response);
+    return tratarResposta(response);
   },
 
-  async clearAllLinks() {
-    const response = await fetchWithTimeout(`${API_ROOT}/links/clear-all?confirm=true`, {
+  async excluirTodosLinks() {
+    const response = await requisitarComTempoLimite(`${API_ROOT}/links/clear-all?confirmar=true`, {
       method: 'DELETE',
-      headers: await securityHeaders()
+      headers: await cabecalhosSeguranca()
     });
-    return handleResponse(response);
+    return tratarResposta(response);
   }
 };

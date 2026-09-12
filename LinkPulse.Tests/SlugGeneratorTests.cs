@@ -11,7 +11,7 @@ public class SlugGeneratorTests
     [InlineData(10)]
     public void Generate_ProducesStringOfRequestedLength(int length)
     {
-        var slug = SlugGenerator.Generate(length);
+        var slug = GeradorCodigo.Gerar(length);
         Assert.NotNull(slug);
         Assert.Equal(length, slug.Length);
     }
@@ -22,7 +22,7 @@ public class SlugGeneratorTests
     {
         for (int i = 0; i < 50; i++)
         {
-            var slug = SlugGenerator.Generate(7);
+            var slug = GeradorCodigo.Gerar(7);
             Assert.True(slug.All(c => char.IsLetterOrDigit(c)), $"Slug '{slug}' contains invalid non-alphanumeric characters.");
         }
     }

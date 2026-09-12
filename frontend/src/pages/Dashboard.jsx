@@ -9,7 +9,7 @@ import { Badge } from '../components/Badge.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { PulseLoader } from '../components/PulseLoader.jsx';
 import { QrCodeDialog } from '../components/QrCodeDialog.jsx';
-import { getShortUrl } from '../lib/linkUrls.js';
+import { obterUrlCurta } from '../lib/linkUrls.js';
 import { showConfirm, showAlert, showToast } from '../lib/swal.js';
 
 export const Dashboard = ({ onSelectStats }) => {
@@ -25,16 +25,16 @@ export const Dashboard = ({ onSelectStats }) => {
   const [copiedId, setCopiedId] = useState(null);
   const [qrLink, setQrLink] = useState(null);
 
-  const fetchLinks = useCallback(async (targetPage) => {
+  const buscarLinks = useCallback(async (targetPage) => {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.getLinks(targetPage, 10, {
-        search: searchQuery.trim(),
+      const res = await api.obterLinks(targetPage, 10, {
+        busca: searchQuery.trim(),
         status: statusFilter,
-        folder: folderFilter.trim(),
-        tag: tagFilter.trim(),
-        createdOn: dateFilter
+        pasta: folderFilter.trim(),
+        etiqueta: tagFilter.trim(),
+        criadoEm: dateFilter
       });
       setPagedData(res);
     } catch (err) {
@@ -45,22 +45,22 @@ export const Dashboard = ({ onSelectStats }) => {
   }, [dateFilter, folderFilter, searchQuery, statusFilter, tagFilter]);
 
   useEffect(() => {
-    const timeoutId = setTimeout(() => fetchLinks(page), 250);
+    const timeoutId = setTimeout(() => buscarLinks(page), 250);
     return () => clearTimeout(timeoutId);
-  }, [fetchLinks, page]);
+  }, [buscarLinks, page]);
 
   useEffect(() => {
     setPage(1);
   }, [dateFilter, folderFilter, searchQuery, statusFilter, tagFilter]);
 
-  const handleToggleActive = async (slug, currentStatus) => {
-    const actionName = currentStatus ? 'desativar' : 'ativar';
+  const alternarAtivacao = async (codigo, ativoAtual) => {
+    const nomeAcao = ativoAtual ? 'desativar' : 'ativar';
     const res = await showConfirm({
-      title: `${currentStatus ? 'Desativar' : 'Ativar'} Link`,
-      text: `Deseja realmente ${actionName} o link /r/${slug}?`,
-      confirmButtonText: `Sim, ${actionName}`,
+      title: `${ativoAtual ? 'Desativar' : 'Ativar'} Link`,
+      text: `Deseja realmente ${nomeAcao} o link /r/${codigo}?`,
+      confirmButtonText: `Sim, ${nomeAcao}`,
       cancelButtonText: 'Cancelar',
-      isDanger: currentStatus
+      isDanger: ativoAtual
     });
 
     if (!res.isConfirmed) return;
@@ -69,30 +69,32 @@ export const Dashboard = ({ onSelectStats }) => {
       if (!prev) return prev;
       return {
         ...prev,
-        items: prev.items.map((it) => (it.slug === slug ? { ...it, isActive: !it.isActive } : it))
+        itens: prev.itens.map((item) => (
+          item.codigo === codigo ? { ...item, ativo: !item.ativo } : item
+        ))
       };
     });
 
     try {
-      await api.toggleLink(slug);
-      showToast({ title: `Link ${currentStatus ? 'desativado' : 'ativado'} com sucesso!`, icon: 'success' });
-      fetchLinks(page);
+      await api.alternarLink(codigo);
+      showToast({ title: `Link ${ativoAtual ? 'desativado' : 'ativado'} com sucesso!`, icon: 'success' });
+      buscarLinks(page);
     } catch (err) {
       showAlert({ title: 'Erro', text: err.message || 'Falha ao alterar status.', icon: 'error' });
-      fetchLinks(page);
+      buscarLinks(page);
     }
   };
 
-  const handleUpdateExpiration = async (slug, isExpired, currentExpiresAt) => {
+  const atualizarExpiracao = async (codigo, expirado, expiracaoAtual) => {
     let defaultDatetime = '';
-    if (currentExpiresAt) {
-      const dt = new Date(currentExpiresAt);
+    if (expiracaoAtual) {
+      const dt = new Date(expiracaoAtual);
       dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
       defaultDatetime = dt.toISOString().slice(0, 16);
     }
 
     const { value: selectedDatetime, isConfirmed } = await Swal.fire({
-      title: isExpired ? 'Reativar Link Expirado' : 'Editar Validade do Link',
+      title: expirado ? 'Reativar Link Expirado' : 'Editar Validade do Link',
       html: `
         <div style="text-align: left; margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
           <label style="font-size: 0.85rem; font-weight: 600; color: var(--color-text-primary, #333);">Selecione a Data e Hora de Expiração:</label>
@@ -129,24 +131,26 @@ export const Dashboard = ({ onSelectStats }) => {
       if (!prev) return prev;
       return {
         ...prev,
-        items: prev.items.map((it) => (it.slug === slug ? { ...it, expiresAt: newExpiresAt, isActive: true } : it))
+        itens: prev.itens.map((item) => (
+          item.codigo === codigo ? { ...item, expiraEm: newExpiresAt, ativo: true } : item
+        ))
       };
     });
 
     try {
-      await api.updateLinkExpiration(slug, newExpiresAt);
-      showToast({ title: isExpired ? 'Link reativado com sucesso!' : 'Validade do link atualizada!', icon: 'success' });
-      fetchLinks(page);
+      await api.atualizarExpiracaoLink(codigo, newExpiresAt);
+      showToast({ title: expirado ? 'Link reativado com sucesso!' : 'Validade do link atualizada!', icon: 'success' });
+      buscarLinks(page);
     } catch (err) {
       showAlert({ title: 'Erro', text: err.message || 'Falha ao atualizar validade.', icon: 'error' });
-      fetchLinks(page);
+      buscarLinks(page);
     }
   };
 
-  const handleDeleteOne = async (slug) => {
+  const excluirLink = async (codigo) => {
     const res = await showConfirm({
       title: 'Excluir Link do Histórico',
-      text: `Deseja realmente apagar o link /r/${slug} permanentemente?`,
+      text: `Deseja realmente apagar o link /r/${codigo} permanentemente?`,
       confirmButtonText: 'Sim, excluir',
       cancelButtonText: 'Cancelar',
       isDanger: true
@@ -156,25 +160,25 @@ export const Dashboard = ({ onSelectStats }) => {
 
     setPagedData((prev) => {
       if (!prev) return prev;
-      const newItems = prev.items.filter((item) => item.slug !== slug);
+      const novosItens = prev.itens.filter((item) => item.codigo !== codigo);
       return {
         ...prev,
-        items: newItems,
-        totalCount: Math.max(0, prev.totalCount - 1)
+        itens: novosItens,
+        totalItens: Math.max(0, prev.totalItens - 1)
       };
     });
 
     try {
-      await api.deleteLink(slug);
+      await api.excluirLink(codigo);
       showToast({ title: 'Link excluído com sucesso!', icon: 'success' });
-      fetchLinks(page);
+      buscarLinks(page);
     } catch (err) {
       showAlert({ title: 'Erro', text: err.message || 'Falha ao excluir link.', icon: 'error' });
-      fetchLinks(page);
+      buscarLinks(page);
     }
   };
 
-  const handleClearAll = async () => {
+  const excluirTodosLinks = async () => {
     const res = await showConfirm({
       title: 'Limpar todo o histórico',
       text: 'Tem certeza que deseja apagar TODOS os links encurtados? Esta ação é irreversível.',
@@ -186,23 +190,23 @@ export const Dashboard = ({ onSelectStats }) => {
     if (!res.isConfirmed) return;
 
     setPagedData({
-      items: [],
-      totalCount: 0,
-      page: 1,
-      pageSize: 10,
-      totalPages: 1
+      itens: [],
+      totalItens: 0,
+      pagina: 1,
+      tamanhoPagina: 10,
+      totalPaginas: 1
     });
 
     try {
-      await api.clearAllLinks();
+      await api.excluirTodosLinks();
       showToast({ title: 'Histórico totalmente limpo!', icon: 'success' });
     } catch (err) {
       showAlert({ title: 'Erro', text: err.message || 'Falha ao limpar histórico.', icon: 'error' });
-      fetchLinks(1);
+      buscarLinks(1);
     }
   };
 
-  const copyToClipboard = async (url, id) => {
+  const copiarParaAreaTransferencia = async (url, id) => {
     try {
       await navigator.clipboard.writeText(url);
       setCopiedId(id);
@@ -213,7 +217,7 @@ export const Dashboard = ({ onSelectStats }) => {
     }
   };
 
-  const showFullClicksModal = (clicks) => {
+  const exibirTotalCliques = (clicks) => {
     showAlert({
       title: 'Total de Cliques',
       text: `${clicks.toLocaleString('pt-BR')} cliques no total`,
@@ -221,7 +225,7 @@ export const Dashboard = ({ onSelectStats }) => {
     });
   };
 
-  const handleEditMetadata = async (item) => {
+  const editarMetadados = async (item) => {
     const result = await Swal.fire({
       title: 'Organizar link',
       html: `
@@ -237,34 +241,39 @@ export const Dashboard = ({ onSelectStats }) => {
         </div>
       `,
       didOpen: () => {
-        document.getElementById('swal-folder').value = item.folder || '';
-        document.getElementById('swal-tags').value = (item.tags || []).join(', ');
-        document.getElementById('swal-custom-domain').value = item.customDomain || '';
+        document.getElementById('swal-folder').value = item.pasta || '';
+        document.getElementById('swal-tags').value = (item.etiquetas || []).join(', ');
+        document.getElementById('swal-custom-domain').value = item.dominioPersonalizado || '';
       },
       showCancelButton: true,
       confirmButtonText: 'Salvar',
       cancelButtonText: 'Cancelar',
       focusConfirm: false,
       preConfirm: () => ({
-        folder: document.getElementById('swal-folder').value.trim(),
-        tags: document.getElementById('swal-tags').value.split(',').map((tag) => tag.trim()).filter(Boolean),
-        customDomain: document.getElementById('swal-custom-domain').value.trim()
+        pasta: document.getElementById('swal-folder').value.trim(),
+        etiquetas: document.getElementById('swal-tags').value.split(',').map((tag) => tag.trim()).filter(Boolean),
+        dominioPersonalizado: document.getElementById('swal-custom-domain').value.trim()
       })
     });
     if (!result.isConfirmed) return;
 
     try {
-      await api.updateLinkMetadata(item.slug, result.value.folder, result.value.tags, result.value.customDomain);
+      await api.atualizarMetadadosLink(
+        item.codigo,
+        result.value.pasta,
+        result.value.etiquetas,
+        result.value.dominioPersonalizado
+      );
       showToast({ title: 'Organização atualizada!', icon: 'success' });
-      fetchLinks(page);
+      buscarLinks(page);
     } catch (err) {
       showAlert({ title: 'Erro', text: err.message || 'Falha ao organizar o link.', icon: 'error' });
     }
   };
 
-  const handleExportCsv = async () => {
+  const exportarCsv = async () => {
     try {
-      const blob = await api.downloadLinksCsv();
+      const blob = await api.baixarLinksCsv();
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -279,11 +288,11 @@ export const Dashboard = ({ onSelectStats }) => {
     }
   };
 
-  const items = pagedData?.items || [];
+  const items = pagedData?.itens || [];
   const filteredItems = items;
 
-  const totalClicksAll = items.reduce((acc, curr) => acc + curr.totalClicks, 0);
-  const activeCount = items.filter((l) => l.isActive).length;
+  const totalClicksAll = items.reduce((acc, curr) => acc + curr.totalCliques, 0);
+  const activeCount = items.filter((link) => link.ativo).length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)', width: '100%' }}>
@@ -301,7 +310,7 @@ export const Dashboard = ({ onSelectStats }) => {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-          <span><strong style={{ color: 'var(--color-text-primary)' }}>{pagedData?.totalCount || 0}</strong> links</span>
+          <span><strong style={{ color: 'var(--color-text-primary)' }}>{pagedData?.totalItens || 0}</strong> links</span>
           <span style={{ color: 'var(--color-border)' }}>·</span>
           <span><strong style={{ color: 'var(--color-accent)' }}>{totalClicksAll > 9999 ? '+9999' : totalClicksAll}</strong> cliques nesta página</span>
           <span style={{ color: 'var(--color-border)' }}>·</span>
@@ -310,13 +319,13 @@ export const Dashboard = ({ onSelectStats }) => {
 
         {items.length > 0 && (
           <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-            <Button variant="secondary" size="sm" onClick={handleExportCsv} icon={<Download size={14} />}>
+            <Button variant="secondary" size="sm" onClick={exportarCsv} icon={<Download size={14} />}>
               Exportar CSV
             </Button>
             <Button
               variant="danger"
               size="sm"
-              onClick={handleClearAll}
+              onClick={excluirTodosLinks}
               icon={<Trash2 size={14} />}
               tabIndex={10}
               title="Excluir todo o histórico"
@@ -459,8 +468,8 @@ export const Dashboard = ({ onSelectStats }) => {
               </thead>
               <tbody>
                 {filteredItems.map((item, index) => {
-                  const shortUrl = getShortUrl(item);
-                  const isExpired = item.expiresAt && new Date(item.expiresAt) <= new Date();
+                  const shortUrl = obterUrlCurta(item);
+                  const isExpired = item.expiraEm && new Date(item.expiraEm) <= new Date();
                   const tabBase = 11 + index * 9;
 
                   return (
@@ -479,20 +488,20 @@ export const Dashboard = ({ onSelectStats }) => {
                           tabIndex={tabBase}
                           style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--color-accent)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                         >
-                          {item.customDomain ? `${item.customDomain}/${item.slug}` : `/r/${item.slug}`}
+                          {item.dominioPersonalizado ? `${item.dominioPersonalizado}/${item.codigo}` : `/r/${item.codigo}`}
                           <ExternalLink size={12} />
                         </a>
                       </td>
 
                       <td style={{ padding: 'var(--space-3) var(--space-2)', maxWidth: '200px' }}>
-                        <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--color-text-secondary)' }} title={item.originalUrl}>
-                          {item.originalUrl}
+                        <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--color-text-secondary)' }} title={item.urlOriginal}>
+                          {item.urlOriginal}
                         </div>
-                        {(item.folder || item.tags?.length > 0) && (
+                        {(item.pasta || item.etiquetas?.length > 0) && (
                           <div className="link-metadata">
-                            {item.folder && <span>📁 {item.folder}</span>}
-                            {item.customDomain && <span>🌐 {item.customDomain}</span>}
-                            {item.tags?.map((tag) => <span key={tag}>#{tag}</span>)}
+                            {item.pasta && <span>📁 {item.pasta}</span>}
+                            {item.dominioPersonalizado && <span>🌐 {item.dominioPersonalizado}</span>}
+                            {item.etiquetas?.map((tag) => <span key={tag}>#{tag}</span>)}
                           </div>
                         )}
                       </td>
@@ -500,7 +509,7 @@ export const Dashboard = ({ onSelectStats }) => {
                       <td style={{ padding: 'var(--space-3) var(--space-2)' }}>
                         {isExpired ? (
                           <Badge variant="expired">Expirado</Badge>
-                        ) : item.isActive ? (
+                        ) : item.ativo ? (
                           <Badge variant="active">Ativo</Badge>
                         ) : (
                           <Badge variant="inactive">Inativo</Badge>
@@ -508,12 +517,12 @@ export const Dashboard = ({ onSelectStats }) => {
                       </td>
 
                       <td style={{ padding: 'var(--space-3) var(--space-2)', textAlign: 'center', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                        {item.totalClicks > 9999 ? (
+                        {item.totalCliques > 9999 ? (
                           <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
                             <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--color-accent)' }}>+9999</span>
                             <button
                               type="button"
-                              onClick={() => showFullClicksModal(item.totalClicks)}
+                              onClick={() => exibirTotalCliques(item.totalCliques)}
                               tabIndex={tabBase + 1}
                               title="Visualizar quantidade exata de cliques"
                               style={{
@@ -530,12 +539,12 @@ export const Dashboard = ({ onSelectStats }) => {
                             </button>
                           </span>
                         ) : (
-                          item.totalClicks.toLocaleString('pt-BR')
+                          item.totalCliques.toLocaleString('pt-BR')
                         )}
                       </td>
 
                       <td style={{ padding: 'var(--space-3) var(--space-2)', color: 'var(--color-text-muted)', fontSize: '0.8rem' }}>
-                        {new Date(item.createdAt).toLocaleDateString('pt-BR')}
+                        {new Date(item.criadoEm).toLocaleDateString('pt-BR')}
                       </td>
 
                       <td style={{ padding: 'var(--space-3) var(--space-2)', textAlign: 'right' }}>
@@ -543,7 +552,7 @@ export const Dashboard = ({ onSelectStats }) => {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => copyToClipboard(shortUrl, item.id)}
+                            onClick={() => copiarParaAreaTransferencia(shortUrl, item.id)}
                             tabIndex={tabBase + 2}
                             title="Copiar URL Curta"
                             icon={copiedId === item.id ? <Check size={14} style={{ color: 'var(--color-success)' }} /> : <Copy size={14} />}
@@ -561,17 +570,17 @@ export const Dashboard = ({ onSelectStats }) => {
                           <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => onSelectStats(item.slug)}
+                            onClick={() => onSelectStats(item.codigo)}
                             tabIndex={tabBase + 4}
                             icon={<BarChart2 size={14} />}
-                            title="Ver Analíticas de Cliques"
+                            title="Ver análises de cliques"
                             style={{ padding: '4px 8px' }}
                           />
                           {isExpired ? (
                             <Button
                               variant="secondary"
                               size="sm"
-                              onClick={() => handleUpdateExpiration(item.slug, true, item.expiresAt)}
+                              onClick={() => atualizarExpiracao(item.codigo, true, item.expiraEm)}
                               tabIndex={tabBase + 5}
                               icon={<RotateCcw size={14} style={{ color: 'var(--color-success)' }} />}
                               title="Reativar link expirado e definir nova validade"
@@ -580,18 +589,18 @@ export const Dashboard = ({ onSelectStats }) => {
                           ) : (
                             <>
                               <Button
-                                variant={item.isActive ? 'ghost' : 'secondary'}
+                                variant={item.ativo ? 'ghost' : 'secondary'}
                                 size="sm"
-                                onClick={() => handleToggleActive(item.slug, item.isActive)}
+                                onClick={() => alternarAtivacao(item.codigo, item.ativo)}
                                 tabIndex={tabBase + 5}
-                                icon={<Power size={14} style={{ color: item.isActive ? 'var(--color-text-muted)' : 'var(--color-success)' }} />}
-                                title={item.isActive ? 'Desativar link' : 'Ativar link'}
+                                icon={<Power size={14} style={{ color: item.ativo ? 'var(--color-text-muted)' : 'var(--color-success)' }} />}
+                                title={item.ativo ? 'Desativar link' : 'Ativar link'}
                                 style={{ padding: '4px 8px' }}
                               />
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => handleUpdateExpiration(item.slug, false, item.expiresAt)}
+                                onClick={() => atualizarExpiracao(item.codigo, false, item.expiraEm)}
                                 tabIndex={tabBase + 6}
                                 icon={<Clock size={14} />}
                                 title="Editar validade / expiração deste link"
@@ -602,7 +611,7 @@ export const Dashboard = ({ onSelectStats }) => {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleEditMetadata(item)}
+                            onClick={() => editarMetadados(item)}
                             tabIndex={tabBase + 7}
                             icon={<FolderPen size={14} />}
                             title="Editar pasta e etiquetas"
@@ -611,7 +620,7 @@ export const Dashboard = ({ onSelectStats }) => {
                           <Button
                             variant="danger"
                             size="sm"
-                            onClick={() => handleDeleteOne(item.slug)}
+                            onClick={() => excluirLink(item.codigo)}
                             tabIndex={tabBase + 8}
                             icon={<Trash2 size={14} />}
                             title="Excluir link do histórico"
@@ -625,10 +634,10 @@ export const Dashboard = ({ onSelectStats }) => {
               </tbody>
             </table>
 
-            {pagedData && pagedData.totalPages > 1 && (
+            {pagedData && pagedData.totalPaginas > 1 && (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'var(--space-4)', paddingTop: 'var(--space-4)', borderTop: '1px solid var(--color-border)' }}>
                 <span style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
-                  Página {pagedData.page} de {pagedData.totalPages} ({pagedData.totalCount} links)
+                  Página {pagedData.pagina} de {pagedData.totalPaginas} ({pagedData.totalItens} links)
                 </span>
                 <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
                   <Button
@@ -643,7 +652,7 @@ export const Dashboard = ({ onSelectStats }) => {
                   <Button
                     variant="secondary"
                     size="sm"
-                    disabled={page >= pagedData.totalPages}
+                    disabled={page >= pagedData.totalPaginas}
                     onClick={() => setPage((p) => p + 1)}
                     tabIndex={101}
                   >

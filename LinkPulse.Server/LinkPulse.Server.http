@@ -1,6 +1,55 @@
-@Server_HostAddress = http://localhost:5562
+@Server_HostAddress = http://localhost:5000
+@Codigo = teste-http
 
-GET {{Server_HostAddress}}/api/weatherforecast/
+GET {{Server_HostAddress}}/alive
 Accept: application/json
 
 ###
+
+GET {{Server_HostAddress}}/health
+Accept: application/json
+
+###
+
+GET {{Server_HostAddress}}/api/v1/privacidade
+Accept: application/json
+
+###
+
+# @name csrfInicial
+GET {{Server_HostAddress}}/api/v1/auth/csrf
+Accept: application/json
+
+###
+
+POST {{Server_HostAddress}}/api/v1/auth/session
+X-CSRF-TOKEN: {{csrfInicial.response.body.$.token}}
+
+###
+
+# @name csrfSessao
+GET {{Server_HostAddress}}/api/v1/auth/csrf
+Accept: application/json
+
+###
+
+GET {{Server_HostAddress}}/api/v1/links?pagina=1&tamanhoPagina=10
+Accept: application/json
+
+###
+
+POST {{Server_HostAddress}}/api/v1/links
+Content-Type: application/json
+Accept: application/json
+X-CSRF-TOKEN: {{csrfSessao.response.body.$.token}}
+
+{
+  "urlOriginal": "https://example.com",
+  "codigoPersonalizado": "{{Codigo}}",
+  "pasta": "Testes",
+  "etiquetas": ["http"]
+}
+
+###
+
+GET {{Server_HostAddress}}/r/{{Codigo}}

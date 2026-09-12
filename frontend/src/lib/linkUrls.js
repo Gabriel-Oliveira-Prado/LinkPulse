@@ -1,11 +1,11 @@
-export const getShortUrl = (linkOrSlug) => {
-  const slug = typeof linkOrSlug === 'string' ? linkOrSlug : linkOrSlug.slug;
-  const domain = typeof linkOrSlug === 'string' ? null : linkOrSlug.customDomain;
-  return domain ? `https://${domain}/${slug}` : `${window.location.origin}/r/${slug}`;
+export const obterUrlCurta = (linkOrSlug) => {
+  const codigo = typeof linkOrSlug === 'string' ? linkOrSlug : linkOrSlug.codigo;
+  const dominio = typeof linkOrSlug === 'string' ? null : linkOrSlug.dominioPersonalizado;
+  return dominio ? `https://${dominio}/${codigo}` : `${window.location.origin}/r/${codigo}`;
 };
 
-export const getQrCodeUrl = (linkOrSlug) => {
-  const url = new URL(getShortUrl(linkOrSlug));
+export const obterUrlQr = (linkOrSlug) => {
+  const url = new URL(obterUrlCurta(linkOrSlug));
   url.searchParams.set('source', 'qr');
   return url.toString();
 };

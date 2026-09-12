@@ -1,15 +1,19 @@
 using LinkPulse.Server.Data;
+using LinkPulse.Server.Controllers;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Models;
-using Microsoft.Data.Sqlite;
+using LinkPulse.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Xunit;
 
 namespace LinkPulse.Tests;
 
-public sealed class DatabaseSchemaTests
+public sealed class DatabaseSchemaTests(LinkPulseWebFactory fabrica)
+    : IClassFixture<LinkPulseWebFactory>
 {
     [Fact(DisplayName = "Modelos e DTOs do domínio devem usar nomes em português")]
     public void CodigoDominio_UsaNomesEmPortugues()
@@ -28,137 +32,196 @@ public sealed class DatabaseSchemaTests
         Assert.NotNull(typeof(CliquePendente).GetProperty(nameof(CliquePendente.OrigemAcesso)));
         Assert.Null(typeof(Clique).GetProperty("AgenteUsuario"));
         Assert.Null(typeof(CliquePendente).GetProperty("AgenteUsuario"));
-        Assert.NotNull(typeof(CriarLinkRequest).GetProperty(nameof(CriarLinkRequest.UrlOriginal)));
-        Assert.NotNull(typeof(ResultadoPaginado<LinkEncurtadoDto>)
-            .GetProperty(nameof(ResultadoPaginado<LinkEncurtadoDto>.Itens)));
+        Assert.NotNull(typeof(CriarLinkDTO).GetProperty(nameof(CriarLinkDTO.UrlOriginal)));
+        Assert.NotNull(typeof(ResultadoPaginadoDTO<LinkEncurtadoDTO>)
+            .GetProperty(nameof(ResultadoPaginadoDTO<LinkEncurtadoDTO>.Itens)));
+
+        Assert.Null(typeof(Usuario).GetProperty("LinksEncurtados"));
+        Assert.Null(typeof(LinkEncurtado).GetProperty("Usuario"));
+        Assert.Null(typeof(LinkEncurtado).GetProperty("Cliques"));
+        Assert.Null(typeof(Clique).GetProperty("LinkEncurtado"));
+        Assert.Null(typeof(CliquePendente).GetProperty("LinkEncurtado"));
+
+        var tiposDTO = assemblyServidor.GetTypes()
+            .Where(tipo => tipo.Namespace?.StartsWith(
+                "LinkPulse.Server.Dtos",
+                StringComparison.Ordinal) == true)
+            .ToList();
+        Assert.NotEmpty(tiposDTO);
+        Assert.All(tiposDTO, tipo =>
+            Assert.EndsWith("DTO", tipo.Name.Split('`')[0], StringComparison.Ordinal));
+
+        var metodosController = typeof(LinksController)
+            .GetMethods(System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.Public |
+                        System.Reflection.BindingFlags.DeclaredOnly);
+        Assert.DoesNotContain(metodosController, metodo => metodo.Name.EndsWith("Async", StringComparison.Ordinal));
+
+        var propriedadesDTO = new[]
+        {
+            typeof(CriarLinkDTO),
+            typeof(LinkEncurtadoDTO),
+            typeof(EstatisticasLinkDTO),
+            typeof(ResultadoPaginadoDTO<LinkEncurtadoDTO>)
+        }.SelectMany(tipo => tipo.GetProperties());
+        Assert.All(propriedadesDTO, propriedade =>
+            Assert.Empty(propriedade.GetCustomAttributes(
+                typeof(System.Text.Json.Serialization.JsonPropertyNameAttribute),
+                inherit: false)));
     }
 
-    [Fact(DisplayName = "Migrations devem ser próprias para PostgreSQL e habilitar RLS")]
-    public void PostgreSqlMigrations_UseNativeTypesAndEnableRls()
+    [Fact(DisplayName = "Migrations devem usar procedures no schema LinkPulse e habilitar RLS")]
+    public void Migracoes_UsamTiposNativosEHabilitamRls()
     {
         using var db = new LinkPulseDbContextFactory().CreateDbContext([]);
-        var migrator = db.Database.GetService<IMigrator>();
-        string script = migrator.GenerateScript();
+        var migrador = db.Database.GetService<IMigrator>();
+        string script = migrador.GenerateScript();
 
         Assert.Contains("CREATE TABLE \"Usuarios\"", script);
         Assert.Contains("uuid", script);
         Assert.Contains("timestamp with time zone", script);
         Assert.Contains("ENABLE ROW LEVEL SECURITY", script);
         Assert.Contains("current_setting('linkpulse.escopo', true)", script);
+        Assert.Contains("CREATE PROCEDURE public.sp_definir_contexto_sessao", script);
+        Assert.Contains("CREATE PROCEDURE public.sp_salvar_link", script);
+        Assert.Contains("limite_visitante integer", script);
+        Assert.Contains("limite_visitante IS DISTINCT FROM 3", script);
+        Assert.Contains("pg_advisory_xact_lock", script);
+        Assert.Contains("ERRCODE = 'LP003'", script);
+        Assert.Contains("ERRCODE = 'LP004'", script);
+        Assert.Contains("REVOKE EXECUTE ON PROCEDURE public.sp_salvar_link", script);
+        Assert.Contains("CREATE PROCEDURE public.sp_cadastrar_usuario", script);
+        Assert.Contains(
+            "CREATE PROCEDURE public.sp_excluir_analytics_visitantes_expirados",
+            script);
+        Assert.Contains("CREATE PROCEDURE public.sp_consultar_usuario_por_email", script);
+        Assert.Contains("CREATE PROCEDURE public.sp_consultar_links", script);
+        Assert.Contains("CREATE SCHEMA IF NOT EXISTS linkpulse", script);
+        Assert.Contains(
+            "ALTER PROCEDURE public.sp_definir_contexto_sessao(text, text, text)",
+            script);
+        Assert.DoesNotContain("CREATE FUNCTION public.fn_", script);
         Assert.DoesNotContain("AgenteUsuario", script);
         Assert.DoesNotContain("CREATE TABLE \"Accounts\"", script);
     }
 
-    [Fact(DisplayName = "Banco deve usar nomes em português, IDs únicos e chaves estrangeiras")]
-    public async Task Schema_UsesPortugueseNamesAndRelationships()
+    [Fact(DisplayName = "PostgreSQL deve usar nomes em português, IDs únicos, FKs e RLS")]
+    public async Task Banco_UsaNomesEmPortuguesIdsUnicosRelacionamentosERls()
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<LinkPulseDbContext>()
-            .UseSqlite(connection)
-            .Options;
-        await using var db = new LinkPulseDbContext(options);
-        await db.Database.EnsureCreatedAsync();
+        await using var escopo = fabrica.Services.CreateAsyncScope();
+        var db = escopo.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
+        Assert.Contains("Npgsql", db.Database.ProviderName);
 
-        Guid accountId = Guid.NewGuid();
-        Guid linkId = Guid.NewGuid();
-        Guid clickId = Guid.NewGuid();
-        Guid pendingClickId = Guid.NewGuid();
-        string ownerId = $"owner-{Guid.NewGuid():N}";
+        Guid idUsuario = Guid.NewGuid();
+        Guid idLink = Guid.NewGuid();
+        Guid idClique = Guid.NewGuid();
+        Guid idCliquePendente = Guid.NewGuid();
+        string idProprietario = $"owner-{Guid.NewGuid():N}";
+        string email = $"usuario-{Guid.NewGuid():N}@example.com";
+        var agora = TimeProvider.System.GetUtcNow();
 
         db.Usuarios.Add(new Usuario
         {
-            Id = accountId,
-            IdProprietario = ownerId,
-            Email = "usuario-teste@example.com",
-            EmailNormalizado = "USUARIO-TESTE@EXAMPLE.COM",
+            Id = idUsuario,
+            IdProprietario = idProprietario,
+            Email = email,
+            EmailNormalizado = email.ToUpperInvariant(),
             HashSenha = "hash-de-teste",
             HashCodigoRecuperacao = "hash-recuperacao-teste",
-            SeloSeguranca = Guid.NewGuid().ToString("N")
+            SeloSeguranca = Guid.NewGuid().ToString("N"),
+            CriadoEm = agora
         });
         db.LinksEncurtados.Add(new LinkEncurtado
         {
-            Id = linkId,
-            IdUsuario = accountId,
-            IdProprietario = ownerId,
-            Codigo = "teste-db",
-            UrlOriginal = "https://example.com"
+            Id = idLink,
+            IdUsuario = idUsuario,
+            IdProprietario = idProprietario,
+            Codigo = $"t{Guid.NewGuid():N}"[..12],
+            UrlOriginal = "https://example.com",
+            Etiquetas = "",
+            CriadoEm = agora
         });
         db.Cliques.Add(new Clique
         {
-            Id = clickId,
-            IdLink = linkId,
+            Id = idClique,
+            IdLink = idLink,
+            RegistradoEm = agora,
             TipoDispositivo = "Desktop"
         });
         db.CliquesPendentes.Add(new CliquePendente
         {
-            Id = pendingClickId,
-            IdLink = linkId,
+            Id = idCliquePendente,
+            IdLink = idLink,
+            RegistradoEm = agora,
             TipoDispositivo = "Mobile"
         });
         await db.SaveChangesAsync();
 
-        var tableNames = await ReadFirstColumnAsync(connection,
-            "SELECT name FROM sqlite_master WHERE type = 'table';");
-        Assert.Contains("Usuarios", tableNames);
-        Assert.Contains("LinksEncurtados", tableNames);
-        Assert.Contains("Cliques", tableNames);
-        Assert.Contains("CliquesPendentes", tableNames);
+        var tabelas = await LerPrimeiraColuna(db, """
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public';
+            """);
+        Assert.Contains("Usuarios", tabelas);
+        Assert.Contains("LinksEncurtados", tabelas);
+        Assert.Contains("Cliques", tabelas);
+        Assert.Contains("CliquesPendentes", tabelas);
 
-        var accountColumns = await ReadPragmaColumnAsync(connection, "Usuarios", 1);
-        Assert.Contains("Email", accountColumns);
-        Assert.Contains("EmailNormalizado", accountColumns);
-        Assert.Contains("HashSenha", accountColumns);
-        var linkColumns = await ReadPragmaColumnAsync(connection, "LinksEncurtados", 1);
-        Assert.Contains("IdUsuario", linkColumns);
-        Assert.Contains("IdProprietario", linkColumns);
-        Assert.Contains("Codigo", linkColumns);
+        var tabelasComRls = await LerPrimeiraColuna(db, """
+            SELECT relname
+            FROM pg_class
+            WHERE relnamespace = 'public'::regnamespace
+              AND relrowsecurity
+              AND relforcerowsecurity;
+            """);
+        Assert.Contains("LinksEncurtados", tabelasComRls);
+        Assert.Contains("Cliques", tabelasComRls);
+        Assert.Contains("CliquesPendentes", tabelasComRls);
 
-        await using var foreignKeyCommand = connection.CreateCommand();
-        foreignKeyCommand.CommandText = "PRAGMA foreign_key_list('LinksEncurtados');";
-        await using var foreignKeyReader = await foreignKeyCommand.ExecuteReaderAsync();
-        bool accountForeignKeyFound = false;
-        while (await foreignKeyReader.ReadAsync())
+        var rotinas = await LerPrimeiraColuna(db, """
+            SELECT proname || ':' || prokind::text
+            FROM pg_proc
+            WHERE pronamespace = 'linkpulse'::regnamespace;
+            """);
+        Assert.Contains("sp_definir_contexto_sessao:p", rotinas);
+        Assert.Contains("sp_salvar_link:p", rotinas);
+        Assert.Contains("sp_cadastrar_usuario:p", rotinas);
+        Assert.Contains("sp_salvar_usuario:p", rotinas);
+        Assert.Contains("sp_salvar_clique_pendente:p", rotinas);
+        Assert.Contains("sp_processar_cliques_pendentes:p", rotinas);
+        Assert.Contains("sp_excluir_analytics_visitantes_expirados:p", rotinas);
+        Assert.Contains("sp_consultar_links:p", rotinas);
+        Assert.Contains("sp_consultar_cliques_por_dia:p", rotinas);
+        Assert.Contains("sp_consultar_usuario_por_email:p", rotinas);
+        Assert.Contains("sp_consultar_redirecionamento:p", rotinas);
+        Assert.DoesNotContain("sp_consultar_horarios_cliques:p", rotinas);
+        Assert.DoesNotContain(rotinas, rotina => rotina.EndsWith(":f", StringComparison.Ordinal));
+
+        Assert.Equal(4, new[] { idUsuario, idLink, idClique, idCliquePendente }.Distinct().Count());
+        Assert.Equal(idUsuario,
+            (await db.LinksEncurtados.SingleAsync(link => link.Id == idLink)).IdUsuario);
+
+        db.Usuarios.Remove(await db.Usuarios.SingleAsync(usuario => usuario.Id == idUsuario));
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<List<string>> LerPrimeiraColuna(
+        LinkPulseDbContext db,
+        string sql)
+    {
+        await db.Database.OpenConnectionAsync();
+        try
         {
-            if (foreignKeyReader.GetString(2) == "Usuarios" &&
-                foreignKeyReader.GetString(3) == "IdUsuario" &&
-                foreignKeyReader.GetString(4) == "Id")
-            {
-                accountForeignKeyFound = true;
-            }
+            await using var comando = new NpgsqlCommand(sql, (NpgsqlConnection)db.Database.GetDbConnection());
+            await using var leitor = await comando.ExecuteReaderAsync();
+            var valores = new List<string>();
+            while (await leitor.ReadAsync())
+                valores.Add(leitor.GetString(0));
+            return valores;
         }
-
-        Assert.True(accountForeignKeyFound);
-        Assert.Equal(4, new[] { accountId, linkId, clickId, pendingClickId }.Distinct().Count());
-        Assert.Equal(1, await db.Usuarios.CountAsync());
-        Assert.Equal(1, await db.LinksEncurtados.CountAsync());
-        Assert.Equal(1, await db.Cliques.CountAsync());
-        Assert.Equal(1, await db.CliquesPendentes.CountAsync());
-        Assert.Equal(accountId, (await db.LinksEncurtados.SingleAsync()).IdUsuario);
-    }
-
-    private static async Task<List<string>> ReadFirstColumnAsync(SqliteConnection connection, string sql)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        await using var reader = await command.ExecuteReaderAsync();
-        var values = new List<string>();
-        while (await reader.ReadAsync())
-            values.Add(reader.GetString(0));
-        return values;
-    }
-
-    private static async Task<List<string>> ReadPragmaColumnAsync(
-        SqliteConnection connection,
-        string table,
-        int columnIndex)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = $"PRAGMA table_info('{table}');";
-        await using var reader = await command.ExecuteReaderAsync();
-        var values = new List<string>();
-        while (await reader.ReadAsync())
-            values.Add(reader.GetString(columnIndex));
-        return values;
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 }

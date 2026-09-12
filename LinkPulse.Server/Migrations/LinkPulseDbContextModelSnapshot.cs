@@ -262,47 +262,31 @@ namespace LinkPulse.Server.Migrations
 
             modelBuilder.Entity("LinkPulse.Server.Models.Clique", b =>
                 {
-                    b.HasOne("LinkPulse.Server.Models.LinkEncurtado", "LinkEncurtado")
-                        .WithMany("Cliques")
+                    b.HasOne("LinkPulse.Server.Models.LinkEncurtado", null)
+                        .WithMany()
                         .HasForeignKey("IdLink")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("FK_Cliques_LinksEncurtados_IdLink");
-
-                    b.Navigation("LinkEncurtado");
                 });
 
             modelBuilder.Entity("LinkPulse.Server.Models.CliquePendente", b =>
                 {
-                    b.HasOne("LinkPulse.Server.Models.LinkEncurtado", "LinkEncurtado")
+                    b.HasOne("LinkPulse.Server.Models.LinkEncurtado", null)
                         .WithMany()
                         .HasForeignKey("IdLink")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("FK_CliquesPendentes_LinksEncurtados_IdLink");
-
-                    b.Navigation("LinkEncurtado");
                 });
 
             modelBuilder.Entity("LinkPulse.Server.Models.LinkEncurtado", b =>
                 {
-                    b.HasOne("LinkPulse.Server.Models.Usuario", "Usuario")
-                        .WithMany("LinksEncurtados")
+                    b.HasOne("LinkPulse.Server.Models.Usuario", null)
+                        .WithMany()
                         .HasForeignKey("IdUsuario")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("FK_LinksEncurtados_Usuarios_IdUsuario");
-
-                    b.Navigation("Usuario");
-                });
-
-            modelBuilder.Entity("LinkPulse.Server.Models.LinkEncurtado", b =>
-                {
-                    b.Navigation("Cliques");
-                });
-
-            modelBuilder.Entity("LinkPulse.Server.Models.Usuario", b =>
-                {
-                    b.Navigation("LinksEncurtados");
                 });
 #pragma warning restore 612, 618
         }

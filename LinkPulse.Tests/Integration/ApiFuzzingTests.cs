@@ -23,10 +23,10 @@ public sealed class ApiFuzzingTests : IClassFixture<LinkPulseWebFactory>, IAsync
         {
             AllowAutoRedirect = false
         });
-        await AtualizarCsrfAsync();
+        await AtualizarCsrf();
         var response = await _client.PostAsync("/api/v1/auth/session", null);
         response.EnsureSuccessStatusCode();
-        await AtualizarCsrfAsync();
+        await AtualizarCsrf();
     }
 
     public Task DisposeAsync()
@@ -56,7 +56,7 @@ public sealed class ApiFuzzingTests : IClassFixture<LinkPulseWebFactory>, IAsync
             {
                 using var conteudo = new StringContent(carga, Encoding.UTF8, "application/json");
                 using var response = await _client.PostAsync(endpoint, conteudo);
-                await ValidarRespostaSeguraAsync(response, endpoint, carga.Length);
+                await ValidarRespostaSegura(response, endpoint, carga.Length);
             }
         }
     }
@@ -82,10 +82,10 @@ public sealed class ApiFuzzingTests : IClassFixture<LinkPulseWebFactory>, IAsync
         {
             using var response = await _client.PostAsJsonAsync("/api/v1/links", new
             {
-                OriginalUrl = url,
-                CustomSlug = "../segredo"
+                UrlOriginal = url,
+                CodigoPersonalizado = "../segredo"
             });
-            await ValidarRespostaSeguraAsync(response, "/api/v1/links", url.Length);
+            await ValidarRespostaSegura(response, "/api/v1/links", url.Length);
         }
 
         string[] tiposConteudo = ["text/plain", "application/xml", "application/octet-stream"];
@@ -93,7 +93,7 @@ public sealed class ApiFuzzingTests : IClassFixture<LinkPulseWebFactory>, IAsync
         {
             using var conteudo = new StringContent("<entrada>teste</entrada>", Encoding.UTF8, tipoConteudo);
             using var response = await _client.PostAsync("/api/v1/links", conteudo);
-            await ValidarRespostaSeguraAsync(response, "/api/v1/links", conteudo.Headers.ContentLength ?? 0);
+            await ValidarRespostaSegura(response, "/api/v1/links", conteudo.Headers.ContentLength ?? 0);
         }
     }
 
@@ -118,25 +118,25 @@ public sealed class ApiFuzzingTests : IClassFixture<LinkPulseWebFactory>, IAsync
 
         string[] consultas =
         [
-            "/api/v1/links?page=-2147483648&pageSize=2147483647",
-            "/api/v1/links?page=abc&pageSize=%00",
-            "/api/v1/links?search=%25%27%20OR%201%3D1--",
-            "/api/v1/links/inexistente/stats?days=2147483647",
-            "/api/v1/links/inexistente/stats?days=-2147483648"
+            "/api/v1/links?pagina=-2147483648&tamanhoPagina=2147483647",
+            "/api/v1/links?pagina=abc&tamanhoPagina=%00",
+            "/api/v1/links?busca=%25%27%20OR%201%3D1--",
+            "/api/v1/links/inexistente/stats?dias=2147483647",
+            "/api/v1/links/inexistente/stats?dias=-2147483648"
         ];
 
         foreach (string consulta in consultas)
         {
             using var response = await _client.GetAsync(consulta);
-            await ValidarRespostaSeguraAsync(response, consulta, 0);
+            await ValidarRespostaSegura(response, consulta, 0);
         }
     }
 
-    private static IReadOnlyList<string> CriarCargasJson()
+    private static List<string> CriarCargasJson()
     {
         var cargas = new List<string>
         {
-            string.Empty,
+            "",
             "{",
             "[",
             "null",
@@ -144,9 +144,9 @@ public sealed class ApiFuzzingTests : IClassFixture<LinkPulseWebFactory>, IAsync
             "{}",
             "{\"valor\":NaN}",
             "{\"valor\":1e999999}",
-            "{\"email\":{},\"password\":[]}",
-            "{\"originalUrl\":\"\\uD800\"}",
-            "{\"originalUrl\":\"https://example.com\",\"originalUrl\":null}",
+            "{\"email\":{},\"senha\":[]}",
+            "{\"urlOriginal\":\"\\uD800\"}",
+            "{\"urlOriginal\":\"https://example.com\",\"urlOriginal\":null}",
             string.Concat(Enumerable.Repeat("{\"a\":", 80)) + "0" + new string('}', 80)
         };
         const string alfabeto = "{}[],:\\\"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>/%\\u0000 ";
@@ -163,7 +163,7 @@ public sealed class ApiFuzzingTests : IClassFixture<LinkPulseWebFactory>, IAsync
         return cargas;
     }
 
-    private async Task AtualizarCsrfAsync()
+    private async Task AtualizarCsrf()
     {
         using var response = await _client.GetAsync("/api/v1/auth/csrf");
         response.EnsureSuccessStatusCode();
@@ -172,7 +172,7 @@ public sealed class ApiFuzzingTests : IClassFixture<LinkPulseWebFactory>, IAsync
         _client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", payload!.Token);
     }
 
-    private static async Task ValidarRespostaSeguraAsync(
+    private static async Task ValidarRespostaSegura(
         HttpResponseMessage response,
         string alvo,
         long tamanhoCarga)

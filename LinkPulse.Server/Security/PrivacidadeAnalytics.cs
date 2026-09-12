@@ -40,11 +40,18 @@ public static class PrivacidadeAnalytics
 
 public static class ConfiguracaoPrivacidade
 {
+    public const int DiasMaximosRetencaoVisitante = 180;
+
     public static bool AnalyticsAtivo(IConfiguration configuracao) =>
         LerValor<bool>(configuracao, "AnalyticsAtivo", "AnalyticsEnabled") is not false;
 
     public static int DiasRetencaoAnalytics(IConfiguration configuracao) =>
-        LerValor<int>(configuracao, "DiasRetencaoAnalytics", "AnalyticsRetentionDays") ?? 180;
+        LimitarDiasRetencaoVisitante(
+            LerValor<int>(configuracao, "DiasRetencaoAnalytics", "AnalyticsRetentionDays")
+            ?? DiasMaximosRetencaoVisitante);
+
+    public static int LimitarDiasRetencaoVisitante(int dias) =>
+        Math.Clamp(dias, 1, DiasMaximosRetencaoVisitante);
 
     public static bool RespeitarSinais(IConfiguration configuracao) =>
         LerValor<bool>(configuracao, "RespeitarSinaisPrivacidade", "RespectPrivacySignals") is not false;

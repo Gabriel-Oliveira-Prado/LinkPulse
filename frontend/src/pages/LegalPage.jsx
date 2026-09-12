@@ -38,7 +38,7 @@ const PrivacyPolicy = ({ onBack }) => (
     />
 
     <div className="legal-page__notice">
-      O cadastro é opcional. Você pode encurtar e administrar links como visitante, usando somente uma sessão protegida no navegador.
+      O cadastro é opcional. Como visitante, você pode manter até três links por sessão, administrá-los e consultar suas análises por até 180 dias.
     </div>
 
     <section>
@@ -174,9 +174,11 @@ const TermsOfUse = ({ onBack }) => (
     <section>
       <h2>2. Uso sem conta e conta opcional</h2>
       <p>
-        O cadastro não é obrigatório. Links de visitantes ficam associados ao cookie protegido daquele navegador. A conta
-        opcional permite recuperar os links em outro navegador. Você é responsável por proteger senha e código de
-        recuperação e por encerrar sessões em dispositivos que não controla.
+        O cadastro não é obrigatório. Links de visitantes ficam associados ao cookie protegido daquele navegador. Cada
+        sessão visitante pode manter até três links; excluir um deles libera uma vaga, e suas análises ficam disponíveis
+        por até 180 dias. A conta opcional permite criar mais links, preservar o histórico sem expiração automática e
+        recuperar os links em outro navegador. Você é responsável por proteger senha e código de recuperação e por
+        encerrar sessões em dispositivos que não controla.
       </p>
     </section>
 

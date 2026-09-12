@@ -5,21 +5,21 @@ namespace LinkPulse.Server.Security;
 /* Bloqueia caminhos sensíveis e corpos grandes antes do roteamento. */
 public sealed class RequestHardeningMiddleware(RequestDelegate next)
 {
-    public const long MaximumRequestBodySize = 64 * 1024;
+    public const long TamanhoMaximoCorpoRequisicao = 64 * 1024;
 
-    private static readonly HashSet<string> SensitiveDirectories = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> DiretoriosSensiveis = new(StringComparer.OrdinalIgnoreCase)
     {
         ".git", ".svn", ".hg", ".idea", ".vscode", ".vs", ".linkpulse",
         "bin", "obj", "node_modules", "secrets", "private", "backup", "backups"
     };
 
-    private static readonly HashSet<string> SensitiveFileNames = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> ArquivosSensiveis = new(StringComparer.OrdinalIgnoreCase)
     {
         "aspire.config.json", "directory.build.props", "directory.build.targets",
         "global.json", "web.config", "secrets.json", ".npmrc", ".yarnrc.yml"
     };
 
-    private static readonly string[] SensitiveExtensions =
+    private static readonly string[] ExtensoesSensiveis =
     [
         ".db", ".db-wal", ".db-shm", ".db-journal", ".pem", ".key", ".pfx",
         ".p12", ".cer", ".der", ".snk"
@@ -27,18 +27,18 @@ public sealed class RequestHardeningMiddleware(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (IsSensitivePath(context.Request.Path.Value))
+        if (CaminhoSensivel(context.Request.Path.Value))
         {
-            DisableStatusCodePages(context);
+            DesativarPaginasStatus(context);
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             context.Response.Headers.CacheControl = "no-store";
             context.Response.ContentLength = 0;
             return;
         }
 
-        if (HasOversizedBody(context.Request))
+        if (CorpoMuitoGrande(context.Request))
         {
-            DisableStatusCodePages(context);
+            DesativarPaginasStatus(context);
             context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
             context.Response.ContentType = "application/problem+json";
             context.Response.Headers.CacheControl = "no-store";
@@ -46,7 +46,7 @@ public sealed class RequestHardeningMiddleware(RequestDelegate next)
             {
                 status = StatusCodes.Status413PayloadTooLarge,
                 title = "Corpo da requisição muito grande",
-                detail = $"O limite aceito é de {MaximumRequestBodySize / 1024} KB."
+                detail = $"O limite aceito é de {TamanhoMaximoCorpoRequisicao / 1024} KB."
             }, context.RequestAborted);
             return;
         }
@@ -54,21 +54,21 @@ public sealed class RequestHardeningMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    public static bool IsSensitivePath(string? rawPath)
+    public static bool CaminhoSensivel(string? caminhoOriginal)
     {
-        if (string.IsNullOrEmpty(rawPath))
+        if (string.IsNullOrEmpty(caminhoOriginal))
             return false;
 
-        string decoded = rawPath;
+        string caminhoDecodificado = caminhoOriginal;
         try
         {
             /* Duas passagens cobrem tentativas de dupla codificação. */
-            for (int index = 0; index < 2; index++)
+            for (int passagem = 0; passagem < 2; passagem++)
             {
-                string next = Uri.UnescapeDataString(decoded);
-                if (next == decoded)
+                string proximo = Uri.UnescapeDataString(caminhoDecodificado);
+                if (proximo == caminhoDecodificado)
                     break;
-                decoded = next;
+                caminhoDecodificado = proximo;
             }
         }
         catch (UriFormatException)
@@ -76,21 +76,22 @@ public sealed class RequestHardeningMiddleware(RequestDelegate next)
             return true;
         }
 
-        string[] segments = decoded
+        string[] segmentos = caminhoDecodificado
             .Replace('\\', '/')
             .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        if (segments.Any(segment => segment is "." or ".." || SensitiveDirectories.Contains(segment)))
+        if (segmentos.Any(segmento =>
+                segmento is "." or ".." || DiretoriosSensiveis.Contains(segmento)))
             return true;
 
-        foreach (string segment in segments)
+        foreach (string segmento in segmentos)
         {
-            string fileName = segment.ToLowerInvariant();
-            if (fileName == ".env" || fileName.StartsWith(".env.", StringComparison.Ordinal) ||
-                SensitiveFileNames.Contains(fileName) ||
-                (fileName.StartsWith("appsettings", StringComparison.Ordinal) &&
-                 fileName.EndsWith(".json", StringComparison.Ordinal)) ||
-                SensitiveExtensions.Any(extension => fileName.EndsWith(extension, StringComparison.Ordinal)))
+            string nomeArquivo = segmento.ToLowerInvariant();
+            if (nomeArquivo == ".env" || nomeArquivo.StartsWith(".env.", StringComparison.Ordinal) ||
+                ArquivosSensiveis.Contains(nomeArquivo) ||
+                (nomeArquivo.StartsWith("appsettings", StringComparison.Ordinal) &&
+                 nomeArquivo.EndsWith(".json", StringComparison.Ordinal)) ||
+                ExtensoesSensiveis.Any(extensao => nomeArquivo.EndsWith(extensao, StringComparison.Ordinal)))
             {
                 return true;
             }
@@ -99,16 +100,16 @@ public sealed class RequestHardeningMiddleware(RequestDelegate next)
         return false;
     }
 
-    private static bool HasOversizedBody(HttpRequest request) =>
-        HttpMethods.IsPost(request.Method) || HttpMethods.IsPut(request.Method) ||
-        HttpMethods.IsPatch(request.Method) || HttpMethods.IsDelete(request.Method)
-            ? request.ContentLength > MaximumRequestBodySize
+    private static bool CorpoMuitoGrande(HttpRequest requisicao) =>
+        HttpMethods.IsPost(requisicao.Method) || HttpMethods.IsPut(requisicao.Method) ||
+        HttpMethods.IsPatch(requisicao.Method) || HttpMethods.IsDelete(requisicao.Method)
+            ? requisicao.ContentLength > TamanhoMaximoCorpoRequisicao
             : false;
 
-    private static void DisableStatusCodePages(HttpContext context)
+    private static void DesativarPaginasStatus(HttpContext contexto)
     {
-        var feature = context.Features.Get<IStatusCodePagesFeature>();
-        if (feature is not null)
-            feature.Enabled = false;
+        var recurso = contexto.Features.Get<IStatusCodePagesFeature>();
+        if (recurso is not null)
+            recurso.Enabled = false;
     }
 }

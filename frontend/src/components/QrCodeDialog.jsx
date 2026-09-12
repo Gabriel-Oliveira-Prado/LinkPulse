@@ -1,16 +1,16 @@
 import React, { useRef } from 'react';
 import { Copy, Download, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { getQrCodeUrl } from '../lib/linkUrls.js';
+import { obterUrlQr } from '../lib/linkUrls.js';
 import { showToast } from '../lib/swal.js';
 import { Button } from './Button.jsx';
 import { ModalShell } from './ModalShell.jsx';
 
 export const QrCodeDialog = ({ link, onClose }) => {
   const svgRef = useRef(null);
-  const qrUrl = getQrCodeUrl(link);
+  const qrUrl = obterUrlQr(link);
 
-  const copyQrUrl = async () => {
+  const copiarUrlQr = async () => {
     try {
       await navigator.clipboard.writeText(qrUrl);
       showToast({ title: 'Link do QR Code copiado!', icon: 'success' });
@@ -19,7 +19,7 @@ export const QrCodeDialog = ({ link, onClose }) => {
     }
   };
 
-  const downloadSvg = () => {
+  const baixarSvg = () => {
     if (!svgRef.current) return;
 
     const source = new XMLSerializer().serializeToString(svgRef.current);
@@ -29,7 +29,7 @@ export const QrCodeDialog = ({ link, onClose }) => {
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = objectUrl;
-    anchor.download = `linkpulse-${link.slug}-qr.svg`;
+    anchor.download = `linkpulse-${link.codigo}-qr.svg`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -42,7 +42,7 @@ export const QrCodeDialog = ({ link, onClose }) => {
       <div className="account-dialog__header">
         <div>
           <span className="account-dialog__eyebrow">QR Code rastreável</span>
-          <h2 id="qr-code-dialog-title">/{link.slug}</h2>
+          <h2 id="qr-code-dialog-title">/{link.codigo}</h2>
         </div>
         <button type="button" className="account-dialog__close" onClick={onClose} aria-label="Fechar">
           <X size={19} />
@@ -59,7 +59,7 @@ export const QrCodeDialog = ({ link, onClose }) => {
             marginSize={2}
             bgColor="#ffffff"
             fgColor="#17202a"
-            title={`QR Code do link ${link.slug}`}
+            title={`QR Code do link ${link.codigo}`}
           />
         </div>
         <code className="qr-code-dialog__url">{qrUrl}</code>
@@ -67,10 +67,10 @@ export const QrCodeDialog = ({ link, onClose }) => {
       </div>
 
       <div className="qr-code-dialog__actions">
-        <Button type="button" variant="secondary" icon={<Copy size={16} />} onClick={copyQrUrl}>
+        <Button type="button" variant="secondary" icon={<Copy size={16} />} onClick={copiarUrlQr}>
           Copiar link do QR
         </Button>
-        <Button type="button" icon={<Download size={16} />} onClick={downloadSvg}>
+        <Button type="button" icon={<Download size={16} />} onClick={baixarSvg}>
           Baixar SVG
         </Button>
       </div>

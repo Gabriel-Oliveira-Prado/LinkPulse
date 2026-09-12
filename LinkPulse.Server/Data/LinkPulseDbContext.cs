@@ -1,7 +1,5 @@
 using LinkPulse.Server.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-
 namespace LinkPulse.Server.Data;
 
 public class LinkPulseDbContext : DbContext
@@ -18,20 +16,6 @@ public class LinkPulseDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
-        var dateTimeOffsetConverter = new DateTimeOffsetToStringConverter();
-
-        if (Database.ProviderName?.Contains("Sqlite", StringComparison.Ordinal) == true)
-        {
-            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-            {
-                foreach (var property in entityType.GetProperties())
-                {
-                    if (property.ClrType == typeof(DateTimeOffset) || property.ClrType == typeof(DateTimeOffset?))
-                        property.SetValueConverter(dateTimeOffsetConverter);
-                }
-            }
-        }
 
         modelBuilder.Entity<LinkEncurtado>(entity =>
         {
@@ -53,17 +37,12 @@ public class LinkPulseDbContext : DbContext
             entity.Property(e => e.ExpiraEm).HasColumnName("ExpiraEm");
             entity.Property(e => e.Ativo).HasColumnName("Ativo").IsRequired();
 
-            entity.HasOne(e => e.Usuario)
-                .WithMany(e => e.LinksEncurtados)
+            /* O relacionamento usa somente o ID para manter as entidades simples. */
+            entity.HasOne<Usuario>()
+                .WithMany()
                 .HasForeignKey(e => e.IdUsuario)
                 .HasConstraintName("FK_LinksEncurtados_Usuarios_IdUsuario")
                 .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasMany(e => e.Cliques)
-                  .WithOne(c => c.LinkEncurtado)
-                  .HasForeignKey(c => c.IdLink)
-                  .HasConstraintName("FK_Cliques_LinksEncurtados_IdLink")
-                  .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => e.IdUsuario).HasDatabaseName("IX_LinksEncurtados_IdUsuario");
             entity.HasIndex(e => new { e.IdProprietario, e.Pasta })
@@ -84,6 +63,12 @@ public class LinkPulseDbContext : DbContext
             entity.Property(e => e.OrigemAcesso).HasColumnName("OrigemAcesso")
                 .IsRequired().HasMaxLength(20).HasDefaultValue("direct");
 
+            entity.HasOne<LinkEncurtado>()
+                .WithMany()
+                .HasForeignKey(e => e.IdLink)
+                .HasConstraintName("FK_Cliques_LinksEncurtados_IdLink")
+                .OnDelete(DeleteBehavior.Cascade);
+
             entity.HasIndex(e => new { e.IdLink, e.RegistradoEm })
                 .HasDatabaseName("IX_Cliques_IdLink_RegistradoEm");
             entity.HasIndex(e => new { e.IdLink, e.OrigemAcesso })
@@ -103,7 +88,7 @@ public class LinkPulseDbContext : DbContext
                 .IsRequired().HasMaxLength(20).HasDefaultValue("direct");
             entity.HasIndex(e => e.RegistradoEm).HasDatabaseName("IX_CliquesPendentes_RegistradoEm");
             entity.HasIndex(e => e.IdLink).HasDatabaseName("IX_CliquesPendentes_IdLink");
-            entity.HasOne(e => e.LinkEncurtado)
+            entity.HasOne<LinkEncurtado>()
                 .WithMany()
                 .HasForeignKey(e => e.IdLink)
                 .HasConstraintName("FK_CliquesPendentes_LinksEncurtados_IdLink")

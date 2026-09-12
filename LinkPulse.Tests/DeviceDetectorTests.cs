@@ -13,7 +13,7 @@ public class DeviceDetectorTests
     [InlineData("Yahoo! Slurp")]
     public void DetectDeviceType_IdentifiesBotUserAgents(string userAgent)
     {
-        var result = DeviceDetector.DetectDeviceType(userAgent);
+        var result = DetectorDispositivo.DetectarTipo(userAgent);
         Assert.Equal("Bot", result);
     }
 
@@ -23,7 +23,7 @@ public class DeviceDetectorTests
     [InlineData("Mozilla/5.0 (iPod touch; CPU iPhone OS 12_0 like Mac OS X)")]
     public void DetectDeviceType_IdentifiesMobileUserAgents(string userAgent)
     {
-        var result = DeviceDetector.DetectDeviceType(userAgent);
+        var result = DetectorDispositivo.DetectarTipo(userAgent);
         Assert.Equal("Mobile", result);
     }
 
@@ -32,7 +32,7 @@ public class DeviceDetectorTests
     [InlineData("Mozilla/5.0 (Linux; Android 10; Tablet) AppleWebKit/537.36")]
     public void DetectDeviceType_IdentifiesTabletUserAgents(string userAgent)
     {
-        var result = DeviceDetector.DetectDeviceType(userAgent);
+        var result = DetectorDispositivo.DetectarTipo(userAgent);
         Assert.Equal("Tablet", result);
     }
 
@@ -42,7 +42,7 @@ public class DeviceDetectorTests
     [InlineData("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36")]
     public void DetectDeviceType_IdentifiesDesktopUserAgents(string userAgent)
     {
-        var result = DeviceDetector.DetectDeviceType(userAgent);
+        var result = DetectorDispositivo.DetectarTipo(userAgent);
         Assert.Equal("Desktop", result);
     }
 
@@ -52,7 +52,7 @@ public class DeviceDetectorTests
     [InlineData("   ")]
     public void DetectDeviceType_ReturnsUnknown_WhenUserAgentIsNullOrEmpty(string? userAgent)
     {
-        var result = DeviceDetector.DetectDeviceType(userAgent);
+        var result = DetectorDispositivo.DetectarTipo(userAgent);
         Assert.Equal("Desconhecido", result);
     }
 }

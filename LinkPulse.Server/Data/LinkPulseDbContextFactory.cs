@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-
 namespace LinkPulse.Server.Data;
 
 public sealed class LinkPulseDbContextFactory : IDesignTimeDbContextFactory<LinkPulseDbContext>

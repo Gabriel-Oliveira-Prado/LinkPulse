@@ -27,4 +27,11 @@ public sealed class PrivacidadeAnalyticsTests
         Assert.False(PrivacidadeAnalytics.DeveRegistrar(cabecalhos));
         Assert.True(PrivacidadeAnalytics.DeveRegistrar(cabecalhos, respeitarSinaisPrivacidade: false));
     }
+
+    [Fact]
+    public void RetencaoVisitante_NaoUltrapassaCentoEOitentaDias()
+    {
+        Assert.Equal(180, ConfiguracaoPrivacidade.LimitarDiasRetencaoVisitante(3650));
+        Assert.Equal(1, ConfiguracaoPrivacidade.LimitarDiasRetencaoVisitante(0));
+    }
 }

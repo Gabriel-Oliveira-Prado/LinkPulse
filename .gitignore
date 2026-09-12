@@ -43,5 +43,8 @@ secrets.json
 .npmrc
 .yarnrc.yml
 
+# Local development tools
+scripts/scan-secrets.ps1
+
 # Node dependencies
 node_modules/

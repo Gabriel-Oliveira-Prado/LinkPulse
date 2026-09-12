@@ -1,6 +1,7 @@
 using LinkPulse.Server.Data;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Models;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,7 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task InitializeAsync()
     {
         _client = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(_client);
+        await CriarSessaoVisitante(_client);
     }
 
     public Task DisposeAsync()
@@ -37,13 +38,13 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "POST /api/v1/links deve criar link e retornar 201")]
     public async Task CreateLink_ValidRequest_Returns201()
     {
-        var payload = new { OriginalUrl = "https://www.example.com" };
+        var payload = new { UrlOriginal = "https://www.example.com" };
 
         var response = await _client.PostAsJsonAsync("/api/v1/links", payload);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+        var body = await response.Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         Assert.NotNull(body);
         Assert.Equal("https://www.example.com", body!.UrlOriginal);
         Assert.NotEmpty(body.Codigo);
@@ -53,7 +54,7 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "POST /api/v1/links com URL inválida deve retornar 400")]
     public async Task CreateLink_InvalidUrl_Returns400()
     {
-        var payload = new { OriginalUrl = "not-a-url" };
+        var payload = new { UrlOriginal = "not-a-url" };
 
         var response = await _client.PostAsJsonAsync("/api/v1/links", payload);
 
@@ -63,26 +64,152 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "POST /api/v1/links com slug customizado deve retornar slug exato")]
     public async Task CreateLink_CustomSlug_ReturnsExactSlug()
     {
-        var payload = new { OriginalUrl = "https://www.github.com", CustomSlug = "meu-slug" };
+        var payload = new { UrlOriginal = "https://www.github.com", CodigoPersonalizado = "meu-slug" };
 
         var response = await _client.PostAsJsonAsync("/api/v1/links", payload);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+        var body = await response.Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         Assert.Equal("meu-slug", body!.Codigo);
     }
 
     [Fact(DisplayName = "POST /api/v1/links com slug duplicado deve retornar 409")]
     public async Task CreateLink_DuplicateSlug_Returns409()
     {
-        var payload = new { OriginalUrl = "https://www.example.com", CustomSlug = "slug-duplicado" };
+        var payload = new { UrlOriginal = "https://www.example.com", CodigoPersonalizado = "slug-duplicado" };
 
         await _client.PostAsJsonAsync("/api/v1/links", payload);
 
         var response = await _client.PostAsJsonAsync("/api/v1/links", payload);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Código em uso", problem!.Title);
+    }
+
+    [Fact(DisplayName = "Visitante deve poder manter no máximo três links")]
+    public async Task CreateLink_GuestLimit_Returns409OnFourthLink()
+    {
+        for (int indice = 0; indice < 3; indice++)
+        {
+            using var response = await _client.PostAsJsonAsync(
+                "/api/v1/links",
+                new
+                {
+                    UrlOriginal = $"https://limite-visitante-{indice}.example.com",
+                    CodigoPersonalizado = $"limite-{Guid.NewGuid():N}"[..18]
+                });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        using var respostaLimite = await _client.PostAsJsonAsync(
+            "/api/v1/links",
+            new
+            {
+                UrlOriginal = "https://quarto-link.example.com",
+                CodigoPersonalizado = $"limite-{Guid.NewGuid():N}"[..18]
+            });
+
+        Assert.Equal(HttpStatusCode.Conflict, respostaLimite.StatusCode);
+        var problema = await respostaLimite.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Limite de links atingido", problema!.Title);
+        Assert.Equal("limite_links_visitante", problema.Extensions["codigo"]?.ToString());
+        Assert.Equal("3", problema.Extensions["limite"]?.ToString());
+
+        var links = await (await _client.GetAsync("/api/v1/links?tamanhoPagina=50"))
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
+        Assert.Equal(3, links!.TotalItens);
+    }
+
+    [Fact(DisplayName = "Excluir um link de visitante deve liberar uma vaga")]
+    public async Task CreateLink_GuestDeletesOne_CanCreateAgain()
+    {
+        LinkEncurtadoDTO? primeiroLink = null;
+        for (int indice = 0; indice < 3; indice++)
+        {
+            var criado = await (await _client.PostAsJsonAsync(
+                "/api/v1/links",
+                new
+                {
+                    UrlOriginal = $"https://vaga-visitante-{indice}.example.com",
+                    CodigoPersonalizado = $"vaga-{Guid.NewGuid():N}"[..16]
+                })).Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
+            primeiroLink ??= criado;
+        }
+
+        using var exclusao = await _client.DeleteAsync($"/api/v1/links/{primeiroLink!.Codigo}");
+        Assert.Equal(HttpStatusCode.NoContent, exclusao.StatusCode);
+
+        using var novaCriacao = await _client.PostAsJsonAsync(
+            "/api/v1/links",
+            new
+            {
+                UrlOriginal = "https://vaga-liberada.example.com",
+                CodigoPersonalizado = $"vaga-{Guid.NewGuid():N}"[..16]
+            });
+        Assert.Equal(HttpStatusCode.Created, novaCriacao.StatusCode);
+
+        var links = await (await _client.GetAsync("/api/v1/links?tamanhoPagina=50"))
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
+        Assert.Equal(3, links!.TotalItens);
+    }
+
+    [Fact(DisplayName = "Conta deve poder manter mais de três links")]
+    public async Task CreateLink_Account_CanExceedGuestLimit()
+    {
+        await CriarConta(_client);
+
+        for (int indice = 0; indice < 5; indice++)
+        {
+            using var response = await _client.PostAsJsonAsync(
+                "/api/v1/links",
+                new
+                {
+                    UrlOriginal = $"https://conta-sem-limite-{indice}.example.com",
+                    CodigoPersonalizado = $"conta-{Guid.NewGuid():N}"[..17]
+                });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        var links = await (await _client.GetAsync("/api/v1/links?tamanhoPagina=50"))
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
+        Assert.Equal(5, links!.TotalItens);
+    }
+
+    [Fact(DisplayName = "Criações simultâneas de visitante devem respeitar o limite atômico")]
+    public async Task CreateLink_GuestConcurrentRequests_CreateExactlyThree()
+    {
+        var requisicoes = Enumerable.Range(0, 8)
+            .Select(indice => _client.PostAsJsonAsync(
+                "/api/v1/links",
+                new
+                {
+                    UrlOriginal = $"https://concorrencia-{indice}.example.com",
+                    CodigoPersonalizado = $"conc-{Guid.NewGuid():N}"[..16]
+                }))
+            .ToArray();
+
+        HttpResponseMessage[] respostas = await Task.WhenAll(requisicoes);
+        try
+        {
+            Assert.Equal(3, respostas.Count(response => response.StatusCode == HttpStatusCode.Created));
+            Assert.Equal(5, respostas.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+            Assert.All(
+                respostas,
+                response => Assert.Contains(
+                    response.StatusCode,
+                    new[] { HttpStatusCode.Created, HttpStatusCode.Conflict }));
+        }
+        finally
+        {
+            foreach (HttpResponseMessage resposta in respostas)
+                resposta.Dispose();
+        }
+
+        var links = await (await _client.GetAsync("/api/v1/links?tamanhoPagina=50"))
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
+        Assert.Equal(3, links!.TotalItens);
     }
 
     [Fact(DisplayName = "API de gerenciamento sem sessão deve retornar 401")]
@@ -107,7 +234,7 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task CreateSession_CreatesProtectedAnonymousCookie()
     {
         using var client = _factory.CreateClient();
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
 
         var response = await client.PostAsync("/api/v1/auth/session", null);
 
@@ -118,8 +245,31 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
                       cookie.Contains("httponly", StringComparison.OrdinalIgnoreCase) &&
                       cookie.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase));
 
-        await SetCsrfHeaderAsync(client);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/auth/session")).StatusCode);
+        await AtualizarCabecalhoCsrf(client);
+        var sessao = await (await client.GetAsync("/api/v1/auth/session"))
+            .Content.ReadFromJsonAsync<SessionResponse>();
+        Assert.True(sessao!.Autenticado);
+        Assert.True(sessao.Visitante);
+        Assert.Equal(3, sessao.LimiteLinks);
+        Assert.InRange(sessao.RetencaoAnalyticsDias!.Value, 1, 180);
+    }
+
+    [Fact(DisplayName = "Rotas exclusivas de conta devem recusar sessão visitante")]
+    public async Task AccountOnlyRoutes_GuestSession_Returns403()
+    {
+        var changePasswordResponse = await _client.PostAsJsonAsync(
+            "/api/v1/auth/change-password",
+            new { SenhaAtual = "guest-password-123", NovaSenha = "new-guest-password-123" });
+        var revokeSessionsResponse = await _client.PostAsync("/api/v1/auth/revoke-sessions", null);
+        using var deleteAccountRequest = new HttpRequestMessage(HttpMethod.Delete, "/api/v1/auth/account")
+        {
+            Content = JsonContent.Create(new { Senha = "guest-password-123", Confirmar = true })
+        };
+        var deleteAccountResponse = await _client.SendAsync(deleteAccountRequest);
+
+        Assert.Equal(HttpStatusCode.Forbidden, changePasswordResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, revokeSessionsResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, deleteAccountResponse.StatusCode);
     }
 
     [Fact(DisplayName = "Cada sessão anônima deve acessar somente os próprios links")]
@@ -127,17 +277,17 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     {
         using var ownerClient = _factory.CreateClient();
         using var otherClient = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(ownerClient);
-        await CreateAnonymousSessionAsync(otherClient);
+        await CriarSessaoVisitante(ownerClient);
+        await CriarSessaoVisitante(otherClient);
 
         string slug = $"own-{Guid.NewGuid():N}"[..16];
         var createResponse = await ownerClient.PostAsJsonAsync(
             "/api/v1/links",
-            new { OriginalUrl = "https://www.ownership-test.com", CustomSlug = slug });
+            new { UrlOriginal = "https://www.ownership-test.com", CodigoPersonalizado = slug });
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
 
         var otherList = await (await otherClient.GetAsync("/api/v1/links"))
-            .Content.ReadFromJsonAsync<ResultadoPaginado<LinkEncurtadoDto>>();
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
         Assert.DoesNotContain(otherList!.Itens, link => link.Codigo == slug);
         Assert.Equal(
             HttpStatusCode.NotFound,
@@ -158,18 +308,20 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
 
         Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync(
             "/api/v1/links",
-            new { OriginalUrl = "https://www.before-account.com", CustomSlug = firstSlug })).StatusCode);
+            new { UrlOriginal = "https://www.before-account.com", CodigoPersonalizado = firstSlug })).StatusCode);
 
         var registerResponse = await _client.PostAsJsonAsync(
             "/api/v1/auth/register",
-            new { Email = email, Password = password });
+            new { Email = email, Senha = password });
         Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
-        await SetCsrfHeaderAsync(_client);
+        await AtualizarCabecalhoCsrf(_client);
 
         var accountSession = await (await _client.GetAsync("/api/v1/auth/session"))
             .Content.ReadFromJsonAsync<SessionResponse>();
-        Assert.False(accountSession!.IsGuest);
+        Assert.False(accountSession!.Visitante);
         Assert.Equal(email, accountSession.Email);
+        Assert.Null(accountSession.LimiteLinks);
+        Assert.Null(accountSession.RetencaoAnalyticsDias);
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -177,32 +329,34 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
             var account = await db.Usuarios.SingleAsync(item => item.EmailNormalizado == email.ToUpperInvariant());
             var firstLink = await db.LinksEncurtados.SingleAsync(item => item.Codigo == firstSlug);
             Assert.NotEqual(password, account.HashSenha);
-            Assert.True(account.HashSenha.Length > password.Length);
+            Assert.True(account.HashSenha!.Length > password.Length);
             Assert.Equal(account.Id, firstLink.IdUsuario);
         }
 
         Assert.Equal(HttpStatusCode.NoContent, (await _client.PostAsync("/api/v1/auth/logout", null)).StatusCode);
-        await SetCsrfHeaderAsync(_client);
+        await AtualizarCabecalhoCsrf(_client);
 
         var guestSession = await (await _client.GetAsync("/api/v1/auth/session"))
             .Content.ReadFromJsonAsync<SessionResponse>();
-        Assert.True(guestSession!.IsGuest);
+        Assert.True(guestSession!.Visitante);
+        Assert.Equal(3, guestSession.LimiteLinks);
+        Assert.InRange(guestSession.RetencaoAnalyticsDias!.Value, 1, 180);
 
         var guestList = await (await _client.GetAsync("/api/v1/links"))
-            .Content.ReadFromJsonAsync<ResultadoPaginado<LinkEncurtadoDto>>();
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
         Assert.DoesNotContain(guestList!.Itens, link => link.Codigo == firstSlug);
 
         Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync(
             "/api/v1/links",
-            new { OriginalUrl = "https://www.after-logout.com", CustomSlug = secondSlug })).StatusCode);
+            new { UrlOriginal = "https://www.after-logout.com", CodigoPersonalizado = secondSlug })).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await _client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new { Email = email.ToUpperInvariant(), Password = password })).StatusCode);
-        await SetCsrfHeaderAsync(_client);
+            new { Email = email.ToUpperInvariant(), Senha = password })).StatusCode);
+        await AtualizarCabecalhoCsrf(_client);
 
-        var accountLinks = await (await _client.GetAsync("/api/v1/links?pageSize=50"))
-            .Content.ReadFromJsonAsync<ResultadoPaginado<LinkEncurtadoDto>>();
+        var accountLinks = await (await _client.GetAsync("/api/v1/links?tamanhoPagina=50"))
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
         Assert.Contains(accountLinks!.Itens, link => link.Codigo == firstSlug);
         Assert.Contains(accountLinks.Itens, link => link.Codigo == secondSlug);
 
@@ -224,12 +378,12 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     {
         var response = await _client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new { Email = "conta-inexistente@example.com", Password = "senha-incorreta" });
+            new { Email = "conta-inexistente@example.com", Senha = "senha-incorreta" });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         var session = await (await _client.GetAsync("/api/v1/auth/session"))
             .Content.ReadFromJsonAsync<SessionResponse>();
-        Assert.True(session!.IsGuest);
+        Assert.True(session!.Visitante);
     }
 
     [Fact(DisplayName = "Contas diferentes não devem visualizar nem alterar links umas das outras")]
@@ -237,21 +391,21 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     {
         using var ownerClient = _factory.CreateClient();
         using var otherClient = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(ownerClient);
-        await CreateAnonymousSessionAsync(otherClient);
+        await CriarSessaoVisitante(ownerClient);
+        await CriarSessaoVisitante(otherClient);
 
         string ownerEmail = $"owner_{Guid.NewGuid():N}@example.com";
         string otherEmail = $"other_{Guid.NewGuid():N}@example.com";
         const string password = "isolated-password-123";
-        await ownerClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = ownerEmail, Password = password });
-        await otherClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = otherEmail, Password = password });
-        await SetCsrfHeaderAsync(ownerClient);
-        await SetCsrfHeaderAsync(otherClient);
+        await ownerClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = ownerEmail, Senha = password });
+        await otherClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = otherEmail, Senha = password });
+        await AtualizarCabecalhoCsrf(ownerClient);
+        await AtualizarCabecalhoCsrf(otherClient);
 
         string slug = $"private-{Guid.NewGuid():N}"[..19];
         Assert.Equal(HttpStatusCode.Created, (await ownerClient.PostAsJsonAsync(
             "/api/v1/links",
-            new { OriginalUrl = "https://www.private-account-link.com", CustomSlug = slug })).StatusCode);
+            new { UrlOriginal = "https://www.private-account-link.com", CodigoPersonalizado = slug })).StatusCode);
 
         Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/api/v1/links/{slug}/stats")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await otherClient.PatchAsync($"/api/v1/links/{slug}/toggle", null)).StatusCode);
@@ -263,12 +417,12 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task AccountMutation_WithoutCsrf_Returns400()
     {
         using var client = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(client);
+        await CriarSessaoVisitante(client);
         client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
 
         var response = await client.PostAsJsonAsync(
             "/api/v1/auth/register",
-            new { Email = $"csrf_{Guid.NewGuid():N}@example.com", Password = "csrf-password-123" });
+            new { Email = $"csrf_{Guid.NewGuid():N}@example.com", Senha = "csrf-password-123" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -278,27 +432,53 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     {
         using var firstClient = _factory.CreateClient();
         using var secondClient = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(firstClient);
-        await CreateAnonymousSessionAsync(secondClient);
+        await CriarSessaoVisitante(firstClient);
+        await CriarSessaoVisitante(secondClient);
         string email = $"race_{Guid.NewGuid():N}@example.com";
 
         var responses = await Task.WhenAll(
-            firstClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Password = "concurrency-password-123" }),
-            secondClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Password = "concurrency-password-123" }));
+            firstClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Senha = "concurrency-password-123" }),
+            secondClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Senha = "concurrency-password-123" }));
 
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
-        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        var conflict = Assert.Single(
+            responses,
+            response => response.StatusCode == HttpStatusCode.Conflict);
+        var problem = await conflict.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Este e-mail já está cadastrado.", problem!.Detail);
+    }
+
+    [Fact(DisplayName = "Cadastro simultâneo da mesma sessão deve vincular somente uma conta")]
+    public async Task Register_ConcurrentSameSession_AllowsOnlyOneAccount()
+    {
+        using var client = _factory.CreateClient();
+        await CriarSessaoVisitante(client);
+
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync(
+                "/api/v1/auth/register",
+                new { Email = $"session-a_{Guid.NewGuid():N}@example.com", Senha = "concurrency-password-123" }),
+            client.PostAsJsonAsync(
+                "/api/v1/auth/register",
+                new { Email = $"session-b_{Guid.NewGuid():N}@example.com", Senha = "concurrency-password-123" }));
+
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+        var conflict = Assert.Single(
+            responses,
+            response => response.StatusCode == HttpStatusCode.Conflict);
+        var problem = await conflict.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Esta sessão já está vinculada a uma conta.", problem!.Detail);
     }
 
     [Fact(DisplayName = "Cadastro deve rejeitar e-mail inválido")]
     public async Task Register_InvalidEmail_Returns400()
     {
         using var client = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(client);
+        await CriarSessaoVisitante(client);
 
         var response = await client.PostAsJsonAsync(
             "/api/v1/auth/register",
-            new { Email = "email-invalido", Password = "valid-password-123" });
+            new { Email = "email-invalido", Senha = "valid-password-123" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -307,102 +487,102 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task Login_RepeatedFailures_LocksAccount()
     {
         using var client = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(client);
+        await CriarSessaoVisitante(client);
         string email = $"locked_{Guid.NewGuid():N}@example.com";
         const string password = "correct-password-123";
-        await client.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Password = password });
-        await SetCsrfHeaderAsync(client);
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Senha = password });
+        await AtualizarCabecalhoCsrf(client);
         await client.PostAsync("/api/v1/auth/logout", null);
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
 
         HttpResponseMessage? lastFailure = null;
         for (int attempt = 0; attempt < 5; attempt++)
         {
             lastFailure = await client.PostAsJsonAsync(
                 "/api/v1/auth/login",
-                new { Email = email, Password = "incorrect-password" });
+                new { Email = email, Senha = "incorrect-password" });
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, lastFailure!.StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new { Email = email, Password = password })).StatusCode);
+            new { Email = email, Senha = password })).StatusCode);
     }
 
     [Fact(DisplayName = "Código de recuperação deve redefinir senha e ser rotacionado")]
     public async Task RecoveryCode_ResetsPasswordAndRotates()
     {
         using var client = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(client);
+        await CriarSessaoVisitante(client);
         string email = $"recover_{Guid.NewGuid():N}@example.com";
         const string originalPassword = "original-password-123";
         const string replacementPassword = "replacement-password-123";
 
         var registration = await (await client.PostAsJsonAsync(
             "/api/v1/auth/register",
-            new { Email = email, Password = originalPassword }))
+            new { Email = email, Senha = originalPassword }))
             .Content.ReadFromJsonAsync<RegistrationResponse>();
-        Assert.False(string.IsNullOrWhiteSpace(registration!.RecoveryCode));
+        Assert.False(string.IsNullOrWhiteSpace(registration!.CodigoRecuperacao));
 
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
         await client.PostAsync("/api/v1/auth/logout", null);
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
 
         var recoveryResponse = await client.PostAsJsonAsync(
             "/api/v1/auth/recover",
-            new { Email = email, RecoveryCode = registration.RecoveryCode, NewPassword = replacementPassword });
+            new { Email = email, CodigoRecuperacao = registration.CodigoRecuperacao, NovaSenha = replacementPassword });
         Assert.Equal(HttpStatusCode.OK, recoveryResponse.StatusCode);
         var recovered = await recoveryResponse.Content.ReadFromJsonAsync<RegistrationResponse>();
-        Assert.NotEqual(registration.RecoveryCode, recovered!.RecoveryCode);
+        Assert.NotEqual(registration.CodigoRecuperacao, recovered!.CodigoRecuperacao);
 
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
         await client.PostAsync("/api/v1/auth/logout", null);
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(
             "/api/v1/auth/recover",
-            new { Email = email, RecoveryCode = registration.RecoveryCode, NewPassword = "another-password-123" })).StatusCode);
+            new { Email = email, CodigoRecuperacao = registration.CodigoRecuperacao, NovaSenha = "another-password-123" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new { Email = email, Password = replacementPassword })).StatusCode);
+            new { Email = email, Senha = replacementPassword })).StatusCode);
     }
 
     [Fact(DisplayName = "Link por e-mail deve redefinir a senha uma única vez")]
     public async Task PasswordResetEmail_ResetsPasswordOnlyOnce()
     {
         using var client = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(client);
+        await CriarSessaoVisitante(client);
         string email = $"mail-reset-{Guid.NewGuid():N}@example.com";
         const string originalPassword = "email-original-password-123";
         const string replacementPassword = "email-replacement-password-123";
 
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(
             "/api/v1/auth/register",
-            new { Email = email, Password = originalPassword })).StatusCode);
-        await SetCsrfHeaderAsync(client);
+            new { Email = email, Senha = originalPassword })).StatusCode);
+        await AtualizarCabecalhoCsrf(client);
         await client.PostAsync("/api/v1/auth/logout", null);
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
 
         Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync(
             "/api/v1/auth/forgot-password",
             new { Email = email })).StatusCode);
-        Assert.True(_factory.EmailSender.TryTakeToken(email, out string token));
+        Assert.True(_factory.EmissorEmail.TryTakeToken(email, out string token));
 
         var resetResponse = await client.PostAsJsonAsync(
             "/api/v1/auth/reset-password",
-            new { Token = token, NewPassword = replacementPassword });
+            new { Token = token, NovaSenha = replacementPassword });
         Assert.Equal(HttpStatusCode.OK, resetResponse.StatusCode);
         var resetResult = await resetResponse.Content.ReadFromJsonAsync<RegistrationResponse>();
-        Assert.False(string.IsNullOrWhiteSpace(resetResult!.RecoveryCode));
+        Assert.False(string.IsNullOrWhiteSpace(resetResult!.CodigoRecuperacao));
 
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
         await client.PostAsync("/api/v1/auth/logout", null);
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(
             "/api/v1/auth/reset-password",
-            new { Token = token, NewPassword = "another-email-password-123" })).StatusCode);
+            new { Token = token, NovaSenha = "another-email-password-123" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new { Email = email, Password = replacementPassword })).StatusCode);
+            new { Email = email, Senha = replacementPassword })).StatusCode);
     }
 
     [Fact(DisplayName = "Esqueci a senha não deve revelar se o e-mail existe")]
@@ -420,20 +600,20 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     {
         using var firstClient = _factory.CreateClient();
         using var secondClient = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(firstClient);
-        await CreateAnonymousSessionAsync(secondClient);
+        await CriarSessaoVisitante(firstClient);
+        await CriarSessaoVisitante(secondClient);
         string email = $"stamp_{Guid.NewGuid():N}@example.com";
         const string originalPassword = "stamp-password-123";
 
-        await firstClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Password = originalPassword });
-        await SetCsrfHeaderAsync(firstClient);
-        await secondClient.PostAsJsonAsync("/api/v1/auth/login", new { Email = email, Password = originalPassword });
-        await SetCsrfHeaderAsync(secondClient);
+        await firstClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Senha = originalPassword });
+        await AtualizarCabecalhoCsrf(firstClient);
+        await secondClient.PostAsJsonAsync("/api/v1/auth/login", new { Email = email, Senha = originalPassword });
+        await AtualizarCabecalhoCsrf(secondClient);
 
         Assert.Equal(HttpStatusCode.NoContent, (await firstClient.PostAsJsonAsync(
             "/api/v1/auth/change-password",
-            new { CurrentPassword = originalPassword, NewPassword = "new-stamp-password-123" })).StatusCode);
-        await SetCsrfHeaderAsync(firstClient);
+            new { SenhaAtual = originalPassword, NovaSenha = "new-stamp-password-123" })).StatusCode);
+        await AtualizarCabecalhoCsrf(firstClient);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await secondClient.GetAsync("/api/v1/auth/session")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await firstClient.GetAsync("/api/v1/auth/session")).StatusCode);
@@ -443,20 +623,20 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task DeleteAccount_RemovesOwnedData()
     {
         using var client = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(client);
+        await CriarSessaoVisitante(client);
         string email = $"delete_{Guid.NewGuid():N}@example.com";
         const string password = "delete-password-123";
         string slug = $"gone-{Guid.NewGuid():N}"[..17];
 
-        await client.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Password = password });
-        await SetCsrfHeaderAsync(client);
+        await client.PostAsJsonAsync("/api/v1/auth/register", new { Email = email, Senha = password });
+        await AtualizarCabecalhoCsrf(client);
         await client.PostAsJsonAsync(
             "/api/v1/links",
-            new { OriginalUrl = "https://www.deleted-account.com", CustomSlug = slug });
+            new { UrlOriginal = "https://www.deleted-account.com", CodigoPersonalizado = slug });
 
         using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/v1/auth/account")
         {
-            Content = JsonContent.Create(new { Password = password, Confirm = true })
+            Content = JsonContent.Create(new { Senha = password, Confirmar = true })
         };
         var deleteResponse = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
@@ -472,12 +652,12 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task AuthenticatedMutation_WithoutCsrfToken_Returns400()
     {
         using var client = _factory.CreateClient();
-        await CreateAnonymousSessionAsync(client);
+        await CriarSessaoVisitante(client);
         client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
 
         var response = await client.PostAsJsonAsync(
             "/api/v1/links",
-            new { OriginalUrl = "https://www.csrf-test.com" });
+            new { UrlOriginal = "https://www.csrf-test.com" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -493,16 +673,16 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     }
 
     [Fact(DisplayName = "GET /api/v1/links deve retornar lista paginada")]
-    public async Task GetLinks_ReturnsResultadoPaginado()
+    public async Task GetLinks_ReturnsResultadoPaginadoDTO()
     {
         for (int i = 1; i <= 3; i++)
-            await _client.PostAsJsonAsync("/api/v1/links", new { OriginalUrl = $"https://example{i}.com" });
+            await _client.PostAsJsonAsync("/api/v1/links", new { UrlOriginal = $"https://example{i}.com" });
 
-        var response = await _client.GetAsync("/api/v1/links?page=1&pageSize=2");
+        var response = await _client.GetAsync("/api/v1/links?pagina=1&tamanhoPagina=2");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<ResultadoPaginado<LinkEncurtadoDto>>();
+        var body = await response.Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
         Assert.NotNull(body);
         Assert.Equal(2, body!.Itens.Count);
         Assert.True(body.TotalItens >= 3);
@@ -511,9 +691,11 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "GET /api/v1/links/{slug}/stats deve retornar analíticas")]
     public async Task GetStats_ExistingSlug_ReturnsStats()
     {
+        await CriarConta(_client);
+
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.stats-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.stats-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -533,7 +715,7 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var stats = await response.Content.ReadFromJsonAsync<EstatisticasLinkDto>();
+        var stats = await response.Content.ReadFromJsonAsync<EstatisticasLinkDTO>();
         Assert.NotNull(stats);
         Assert.Equal(created.Codigo, stats!.Codigo);
         Assert.Equal(1, stats.TotalCliques);
@@ -542,12 +724,45 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         Assert.Equal("Desktop", stats.DistribuicaoDispositivos.Single().TipoDispositivo);
     }
 
-    [Fact(DisplayName = "GET /api/v1/links/{slug}/stats com slug inexistente deve retornar 404")]
-    public async Task GetStats_NonExistingSlug_Returns404()
+    [Fact(DisplayName = "Visitante deve acessar o analytics do próprio link")]
+    public async Task GetStats_GuestSession_ReturnsOwnLinkStats()
     {
-        var response = await _client.GetAsync("/api/v1/links/slug-nao-existe/stats");
+        var created = await (await _client.PostAsJsonAsync(
+            "/api/v1/links",
+            new { UrlOriginal = "https://www.guest-stats-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
+            db.Cliques.Add(new Clique
+            {
+                Id = Guid.NewGuid(),
+                IdLink = created!.Id,
+                RegistradoEm = DateTimeOffset.UtcNow,
+                Referenciador = "https://visitante.example.com",
+                TipoDispositivo = "Mobile"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await _client.GetAsync($"/api/v1/links/{created!.Codigo}/stats");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var estatisticas = await response.Content.ReadFromJsonAsync<EstatisticasLinkDTO>();
+        Assert.Equal(created.Codigo, estatisticas!.Codigo);
+        Assert.Equal(1, estatisticas.TotalCliques);
+        Assert.Equal("Mobile", estatisticas.DistribuicaoDispositivos.Single().TipoDispositivo);
+    }
+
+    [Fact(DisplayName = "Analytics sem sessão deve retornar 401")]
+    public async Task GetStats_WithoutSession_Returns401()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/v1/links/slug-nao-existe/stats");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact(DisplayName = "Pastas e etiquetas devem ser criadas, editadas e filtradas")]
@@ -556,24 +771,24 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         string slug = $"org-{Guid.NewGuid():N}"[..16];
         var createResponse = await _client.PostAsJsonAsync("/api/v1/links", new
         {
-            OriginalUrl = "https://www.organization-test.com",
-            CustomSlug = slug,
-            Folder = "Campanhas",
-            Tags = new[] { "Social", "Lançamento" }
+            UrlOriginal = "https://www.organization-test.com",
+            CodigoPersonalizado = slug,
+            Pasta = "Campanhas",
+            Etiquetas = new[] { "Social", "Lançamento" }
         });
 
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
-        var created = await createResponse.Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+        var created = await createResponse.Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         Assert.Equal("Campanhas", created!.Pasta);
         Assert.Equal(["social", "lançamento"], created.Etiquetas);
 
         var updateResponse = await _client.PatchAsJsonAsync(
             $"/api/v1/links/{slug}/metadata",
-            new { Folder = "Arquivo", Tags = new[] { "Evergreen" } });
+            new { Pasta = "Arquivo", Etiquetas = new[] { "Evergreen" } });
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
 
-        var filtered = await (await _client.GetAsync("/api/v1/links?folder=Arquivo&tag=evergreen"))
-            .Content.ReadFromJsonAsync<ResultadoPaginado<LinkEncurtadoDto>>();
+        var filtered = await (await _client.GetAsync("/api/v1/links?pasta=Arquivo&etiqueta=evergreen"))
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
         Assert.Contains(filtered!.Itens, link => link.Codigo == slug && link.Etiquetas.SequenceEqual(["evergreen"]));
     }
 
@@ -583,10 +798,10 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         string slug = $"csv-{Guid.NewGuid():N}"[..16];
         await _client.PostAsJsonAsync("/api/v1/links", new
         {
-            OriginalUrl = "https://www.csv-test.com/path?q=a,b",
-            CustomSlug = slug,
-            Folder = "Relatórios",
-            Tags = new[] { "mensal" }
+            UrlOriginal = "https://www.csv-test.com/path?q=a,b",
+            CodigoPersonalizado = slug,
+            Pasta = "Relatórios",
+            Etiquetas = new[] { "mensal" }
         });
 
         var response = await _client.GetAsync("/api/v1/links/export.csv");
@@ -594,7 +809,7 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/csv", response.Content.Headers.ContentType?.MediaType);
         string csv = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Slug,URL Original,Pasta,Etiquetas", csv);
+        Assert.Contains("Código,URL original,Pasta,Etiquetas", csv);
         Assert.Contains(slug, csv);
         Assert.Contains("\"https://www.csv-test.com/path?q=a,b\"", csv);
         Assert.Contains("Relatórios", csv);
@@ -606,9 +821,9 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         string slug = $"domain-{Guid.NewGuid():N}"[..18];
         var response = await _client.PostAsJsonAsync("/api/v1/links", new
         {
-            OriginalUrl = "https://www.custom-domain-target.com",
-            CustomSlug = slug,
-            CustomDomain = "go.example.test"
+            UrlOriginal = "https://www.custom-domain-target.com",
+            CodigoPersonalizado = slug,
+            DominioPersonalizado = "go.example.test"
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
@@ -623,8 +838,8 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
 
         var rejected = await _client.PostAsJsonAsync("/api/v1/links", new
         {
-            OriginalUrl = "https://www.rejected-domain.com",
-            CustomDomain = "attacker.example"
+            UrlOriginal = "https://www.rejected-domain.com",
+            DominioPersonalizado = "attacker.example"
         });
         Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
     }
@@ -632,9 +847,11 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "Estatísticas devem comparar o período selecionado com o anterior")]
     public async Task GetStats_SelectedPeriod_ReturnsComparison()
     {
+        await CriarConta(_client);
+
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.period-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.period-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -646,8 +863,8 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
             await db.SaveChangesAsync();
         }
 
-        var stats = await (await _client.GetAsync($"/api/v1/links/{created!.Codigo}/stats?days=7"))
-            .Content.ReadFromJsonAsync<EstatisticasLinkDto>();
+        var stats = await (await _client.GetAsync($"/api/v1/links/{created!.Codigo}/stats?dias=7"))
+            .Content.ReadFromJsonAsync<EstatisticasLinkDTO>();
 
         Assert.Equal(7, stats!.DiasPeriodo);
         Assert.Equal(7, stats.CliquesPorDia.Count);
@@ -655,13 +872,13 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         Assert.Equal(1, stats.CliquesPeriodoAnterior);
         Assert.Equal(0, stats.PercentualVariacao);
 
-        var longPeriod = await (await _client.GetAsync($"/api/v1/links/{created.Codigo}/stats?days=180"))
-            .Content.ReadFromJsonAsync<EstatisticasLinkDto>();
+        var longPeriod = await (await _client.GetAsync($"/api/v1/links/{created.Codigo}/stats?dias=180"))
+            .Content.ReadFromJsonAsync<EstatisticasLinkDTO>();
         Assert.Equal(180, longPeriod!.DiasPeriodo);
         Assert.Equal(3, longPeriod.CliquesPeriodo);
 
-        var allAvailable = await (await _client.GetAsync($"/api/v1/links/{created.Codigo}/stats?days=0"))
-            .Content.ReadFromJsonAsync<EstatisticasLinkDto>();
+        var allAvailable = await (await _client.GetAsync($"/api/v1/links/{created.Codigo}/stats?dias=0"))
+            .Content.ReadFromJsonAsync<EstatisticasLinkDTO>();
         Assert.True(allAvailable!.TodoHistoricoDisponivel);
         Assert.Equal(3, allAvailable.CliquesPeriodo);
         Assert.InRange(allAvailable.DiasPeriodo, 100, 102);
@@ -671,17 +888,17 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task ToggleLink_ChangesIsActive()
     {
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.toggle-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.toggle-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
 
         var toggleResponse = await _client.PatchAsync($"/api/v1/links/{created!.Codigo}/toggle", null);
         Assert.Equal(HttpStatusCode.OK, toggleResponse.StatusCode);
 
-        var toggled = await toggleResponse.Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+        var toggled = await toggleResponse.Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         Assert.False(toggled!.Ativo);
 
         var reactivateResponse = await _client.PatchAsync($"/api/v1/links/{created.Codigo}/toggle", null);
-        var reactivated = await reactivateResponse.Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+        var reactivated = await reactivateResponse.Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         Assert.True(reactivated!.Ativo);
     }
 
@@ -689,17 +906,17 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task UpdateExpiration_FutureDate_Returns200()
     {
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.expiration-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.expiration-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
 
         var futureDate = DateTimeOffset.UtcNow.AddDays(30);
         var response = await _client.PatchAsJsonAsync(
             $"/api/v1/links/{created!.Codigo}/expiration",
-            new { ExpiresAt = futureDate });
+            new { ExpiraEm = futureDate });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var updated = await response.Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+        var updated = await response.Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         Assert.NotNull(updated!.ExpiraEm);
         Assert.True(updated.ExpiraEm > DateTimeOffset.UtcNow);
     }
@@ -708,13 +925,13 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task UpdateExpiration_PastDate_Returns400()
     {
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.expiration-past.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.expiration-past.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
 
         var pastDate = DateTimeOffset.UtcNow.AddDays(-1);
         var response = await _client.PatchAsJsonAsync(
             $"/api/v1/links/{created!.Codigo}/expiration",
-            new { ExpiresAt = pastDate });
+            new { ExpiraEm = pastDate });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -722,9 +939,11 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "DELETE /api/v1/links/{slug} deve retornar 204 e remover o link")]
     public async Task DeleteLink_ExistingSlug_Returns204()
     {
+        await CriarConta(_client);
+
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.delete-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.delete-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
 
         var deleteResponse = await _client.DeleteAsync($"/api/v1/links/{created!.Codigo}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
@@ -736,13 +955,13 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "DELETE /api/v1/links/clear-all deve limpar o banco relacional")]
     public async Task ClearAllLinks_WithConfirmation_RemovesAllLinks()
     {
-        await _client.PostAsJsonAsync("/api/v1/links", new { OriginalUrl = "https://www.clear-all-test.com" });
+        await _client.PostAsJsonAsync("/api/v1/links", new { UrlOriginal = "https://www.clear-all-test.com" });
 
-        var deleteResponse = await _client.DeleteAsync("/api/v1/links/clear-all?confirm=true");
+        var deleteResponse = await _client.DeleteAsync("/api/v1/links/clear-all?confirmar=true");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
 
         var list = await (await _client.GetAsync("/api/v1/links"))
-            .Content.ReadFromJsonAsync<ResultadoPaginado<LinkEncurtadoDto>>();
+            .Content.ReadFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>();
         Assert.NotNull(list);
         Assert.Equal(0, list!.TotalItens);
     }
@@ -751,8 +970,8 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task Redirect_ExistingSlug_Redirects()
     {
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.redirect-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.redirect-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
 
         using var noRedirectClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
@@ -765,19 +984,21 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "Clique redirecionado deve passar pela caixa de saída durável")]
     public async Task Redirect_ClickOutbox_IsEventuallyProcessed()
     {
+        await CriarConta(_client);
+
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.outbox-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.outbox-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         using var noRedirectClient = _factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         Assert.Equal(HttpStatusCode.Redirect, (await noRedirectClient.GetAsync($"/r/{created!.Codigo}")).StatusCode);
 
-        EstatisticasLinkDto? stats = null;
+        EstatisticasLinkDTO? stats = null;
         for (int attempt = 0; attempt < 30; attempt++)
         {
             stats = await (await _client.GetAsync($"/api/v1/links/{created.Codigo}/stats"))
-                .Content.ReadFromJsonAsync<EstatisticasLinkDto>();
+                .Content.ReadFromJsonAsync<EstatisticasLinkDTO>();
             if (stats?.TotalCliques == 1)
                 break;
             await Task.Delay(100);
@@ -792,9 +1013,11 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "QR Code deve ser identificado e detalhado por dispositivo")]
     public async Task Redirect_WithQrSource_ReportsQrAnalytics()
     {
+        await CriarConta(_client);
+
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.qr-analytics-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.qr-analytics-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         using var noRedirectClient = _factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         noRedirectClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 Mobile");
@@ -802,11 +1025,11 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         var response = await noRedirectClient.GetAsync($"/r/{created!.Codigo}?source=qr");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
 
-        EstatisticasLinkDto? stats = null;
+        EstatisticasLinkDTO? stats = null;
         for (int attempt = 0; attempt < 30; attempt++)
         {
             stats = await (await _client.GetAsync($"/api/v1/links/{created.Codigo}/stats"))
-                .Content.ReadFromJsonAsync<EstatisticasLinkDto>();
+                .Content.ReadFromJsonAsync<EstatisticasLinkDTO>();
             if (stats?.TotalCliques == 1)
                 break;
             await Task.Delay(100);
@@ -857,7 +1080,7 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     [Fact(DisplayName = "Corpos maiores que 64 KB devem ser rejeitados antes da desserialização")]
     public async Task OversizedBody_Returns413()
     {
-        string payload = $"{{\"originalUrl\":\"https://example.com/{new string('a', 70_000)}\"}}";
+        string payload = $"{{\"urlOriginal\":\"https://example.com/{new string('a', 70_000)}\"}}";
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
 
         var response = await _client.PostAsync("/api/v1/links", content);
@@ -870,8 +1093,8 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     {
         var payloads = new List<string>
         {
-            string.Empty, "{", "[", "null", "[]", "{}", "{\"originalUrl\":", "{\"originalUrl\":null}",
-            "{\"originalUrl\":true}", "{\"originalUrl\":[]}", "{\"originalUrl\":\"\\uD800\"}"
+            string.Empty, "{", "[", "null", "[]", "{}", "{\"urlOriginal\":", "{\"urlOriginal\":null}",
+            "{\"urlOriginal\":true}", "{\"urlOriginal\":[]}", "{\"urlOriginal\":\"\\uD800\"}"
         };
         const string alphabet = "{}[],:\\\"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
         var random = new Random(0x1A2B3C4D);
@@ -896,8 +1119,8 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task Redirect_WithDnt_DoesNotRecordAnalytics()
     {
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.privacy-signal-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.privacy-signal-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         using var noRedirectClient = _factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         noRedirectClient.DefaultRequestHeaders.Add("DNT", "1");
@@ -915,8 +1138,8 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     public async Task Redirect_MinimizesAnalyticsData()
     {
         var created = await (await _client.PostAsJsonAsync("/api/v1/links",
-            new { OriginalUrl = "https://www.minimized-analytics-test.com" }))
-            .Content.ReadFromJsonAsync<LinkEncurtadoDto>();
+            new { UrlOriginal = "https://www.minimized-analytics-test.com" }))
+            .Content.ReadFromJsonAsync<LinkEncurtadoDTO>();
         using var noRedirectClient = _factory.CreateClient(
             new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         noRedirectClient.DefaultRequestHeaders.Referrer =
@@ -960,17 +1183,30 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         Assert.Contains("User-Agent completo", body);
     }
 
-    private static async Task CreateAnonymousSessionAsync(HttpClient client)
+    private static async Task CriarSessaoVisitante(HttpClient client)
     {
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
         var response = await client.PostAsync("/api/v1/auth/session", null);
         response.EnsureSuccessStatusCode();
 
         /* O token CSRF deve acompanhar a nova identidade da sessão. */
-        await SetCsrfHeaderAsync(client);
+        await AtualizarCabecalhoCsrf(client);
     }
 
-    private static async Task SetCsrfHeaderAsync(HttpClient client)
+    private static async Task CriarConta(HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/register",
+            new
+            {
+                Email = $"analytics_{Guid.NewGuid():N}@example.com",
+                Senha = "analytics-password-123"
+            });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        await AtualizarCabecalhoCsrf(client);
+    }
+
+    private static async Task AtualizarCabecalhoCsrf(HttpClient client)
     {
         var response = await client.GetAsync("/api/v1/auth/csrf");
         response.EnsureSuccessStatusCode();
@@ -981,6 +1217,11 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     }
 
     private sealed record CsrfTokenResponse(string Token);
-    private sealed record SessionResponse(bool Authenticated, bool IsGuest, string? Email);
-    private sealed record RegistrationResponse(string Email, string RecoveryCode);
+    private sealed record SessionResponse(
+        bool Autenticado,
+        bool Visitante,
+        string? Email,
+        int? LimiteLinks,
+        int? RetencaoAnalyticsDias);
+    private sealed record RegistrationResponse(string Email, string CodigoRecuperacao);
 }

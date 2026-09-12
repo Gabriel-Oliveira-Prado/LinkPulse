@@ -27,7 +27,7 @@ export const PasswordInput = ({ label, ...props }) => {
   );
 };
 
-export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => {
+export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '', motivo = null }) => {
   const [mode, setMode] = useState(resetToken ? 'reset' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,7 +39,7 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const switchMode = (nextMode) => {
+  const alterarModo = (nextMode) => {
     setMode(nextMode);
     setPassword('');
     setConfirmation('');
@@ -48,7 +48,7 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => 
     setError('');
   };
 
-  const handleSubmit = async (event) => {
+  const enviarFormulario = async (event) => {
     event.preventDefault();
     setError('');
 
@@ -60,20 +60,20 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => 
     setLoading(true);
     try {
       if (mode === 'register') {
-        const result = await api.register(email.trim(), password);
-        setIssuedRecoveryCode(result.recoveryCode);
+        const result = await api.cadastrar(email.trim(), password);
+        setIssuedRecoveryCode(result.codigoRecuperacao);
       } else if (mode === 'forgot') {
-        await api.forgotPassword(email.trim());
+        await api.solicitarRedefinicaoSenha(email.trim());
         setEmailSent(true);
         return;
       } else if (mode === 'reset') {
-        const result = await api.resetPassword(resetToken, password);
-        setIssuedRecoveryCode(result.recoveryCode);
+        const result = await api.redefinirSenha(resetToken, password);
+        setIssuedRecoveryCode(result.codigoRecuperacao);
       } else if (mode === 'recover') {
-        const result = await api.recover(email.trim(), recoveryCodeInput.trim(), password);
-        setIssuedRecoveryCode(result.recoveryCode);
+        const result = await api.recuperarConta(email.trim(), recoveryCodeInput.trim(), password);
+        setIssuedRecoveryCode(result.codigoRecuperacao);
       } else {
-        await api.login(email.trim(), password);
+        await api.entrar(email.trim(), password);
       }
 
       await onAuthenticated();
@@ -99,14 +99,14 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => 
           Se houver uma conta com esse e-mail, enviaremos um link temporário para redefinir a senha.
         </p>
         <div className="account-dialog__form">
-          <Button type="button" onClick={() => switchMode('login')}>Voltar para entrar</Button>
-          <Button type="button" variant="ghost" onClick={() => switchMode('recover')}>Usar código de recuperação</Button>
+          <Button type="button" onClick={() => alterarModo('login')}>Voltar para entrar</Button>
+          <Button type="button" variant="ghost" onClick={() => alterarModo('recover')}>Usar código de recuperação</Button>
         </div>
       </ModalShell>
     );
   }
 
-  const copyRecoveryCode = async () => {
+  const copiarCodigoRecuperacao = async () => {
     try {
       await navigator.clipboard.writeText(issuedRecoveryCode);
       setCopied(true);
@@ -130,7 +130,7 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => 
         <code className="account-recovery-code">{issuedRecoveryCode}</code>
         {error && <div className="account-dialog__error" role="alert">{error}</div>}
         <div className="account-dialog__form" style={{ marginTop: 'var(--space-4)' }}>
-          <Button type="button" variant="secondary" icon={copied ? <Check size={16} /> : <Copy size={16} />} onClick={copyRecoveryCode}>
+          <Button type="button" variant="secondary" icon={copied ? <Check size={16} /> : <Copy size={16} />} onClick={copiarCodigoRecuperacao}>
             {copied ? 'Código copiado' : 'Copiar código'}
           </Button>
           <Button type="button" onClick={onClose}>Já salvei o código</Button>
@@ -168,17 +168,19 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => 
 
       {!isRecovery && !isForgot && !isReset && (
         <div className="account-dialog__tabs" role="tablist" aria-label="Acesso à conta">
-          <button type="button" role="tab" aria-selected={!isRegister} className={!isRegister ? 'is-active' : ''} onClick={() => switchMode('login')}>
+          <button type="button" role="tab" aria-selected={!isRegister} className={!isRegister ? 'is-active' : ''} onClick={() => alterarModo('login')}>
             Entrar
           </button>
-          <button type="button" role="tab" aria-selected={isRegister} className={isRegister ? 'is-active' : ''} onClick={() => switchMode('register')}>
+          <button type="button" role="tab" aria-selected={isRegister} className={isRegister ? 'is-active' : ''} onClick={() => alterarModo('register')}>
             Criar conta
           </button>
         </div>
       )}
 
       <p className="account-dialog__description">
-        {isRegister
+        {motivo && !isRecovery && !isForgot && !isReset
+          ? motivo
+          : isRegister
           ? 'Seus links de visitante serão mantidos e poderão ser acessados em outros navegadores.'
           : isRecovery
             ? 'Use o código salvo ao criar a conta. Após a recuperação, você receberá um novo código.'
@@ -189,7 +191,7 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => 
                 : 'Entre para recuperar seus links. Links feitos nesta sessão visitante também serão preservados.'}
       </p>
 
-      <form className="account-dialog__form" onSubmit={handleSubmit}>
+      <form className="account-dialog__form" onSubmit={enviarFormulario}>
         {!isReset && (
           <Input
             label="E-mail"
@@ -258,16 +260,16 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => 
 
       <div className="account-dialog__footer-actions">
         {mode === 'login' && (
-          <button type="button" onClick={() => switchMode('forgot')}>Esqueci minha senha</button>
+          <button type="button" onClick={() => alterarModo('forgot')}>Esqueci minha senha</button>
         )}
         {isForgot && (
-          <button type="button" onClick={() => switchMode('recover')}>Usar código de recuperação</button>
+          <button type="button" onClick={() => alterarModo('recover')}>Usar código de recuperação</button>
         )}
         {isRecovery && (
-          <button type="button" onClick={() => switchMode('forgot')}>Receber link por e-mail</button>
+          <button type="button" onClick={() => alterarModo('forgot')}>Receber link por e-mail</button>
         )}
         {(isForgot || isRecovery) && (
-          <button type="button" onClick={() => switchMode('login')}>Voltar para entrar</button>
+          <button type="button" onClick={() => alterarModo('login')}>Voltar para entrar</button>
         )}
       </div>
 

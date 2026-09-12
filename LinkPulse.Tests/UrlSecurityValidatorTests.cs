@@ -12,7 +12,7 @@ public class UrlSecurityValidatorTests
     [InlineData("  github.com  ", "https://github.com")]
     public void NormalizeUrl_AppendsHttps_WhenSchemeIsMissing(string input, string expected)
     {
-        var result = UrlSecurityValidator.NormalizeUrl(input);
+        var result = ValidadorSegurancaUrl.NormalizarUrl(input);
         Assert.Equal(expected, result);
     }
 
@@ -22,7 +22,7 @@ public class UrlSecurityValidatorTests
     [InlineData("   ")]
     public void ValidateUrl_RejectsNullOrEmpty(string? input)
     {
-        var (isValid, errorMessage) = UrlSecurityValidator.ValidateUrl(input!);
+        var (isValid, errorMessage) = ValidadorSegurancaUrl.ValidarUrl(input!);
         Assert.False(isValid);
         Assert.Contains("vazia", errorMessage);
     }
@@ -33,7 +33,7 @@ public class UrlSecurityValidatorTests
     [InlineData("gopher://old.example.com")]
     public void ValidateUrl_RejectsNonHttpSchemes(string input)
     {
-        var (isValid, errorMessage) = UrlSecurityValidator.ValidateUrl(input);
+        var (isValid, errorMessage) = ValidadorSegurancaUrl.ValidarUrl(input);
         Assert.False(isValid);
         Assert.Contains("HTTP e HTTPS", errorMessage);
     }
@@ -45,7 +45,7 @@ public class UrlSecurityValidatorTests
     [InlineData("http://loopback")]
     public void ValidateUrl_RejectsLocalhostAndLoopback(string input)
     {
-        var (isValid, errorMessage) = UrlSecurityValidator.ValidateUrl(input);
+        var (isValid, errorMessage) = ValidadorSegurancaUrl.ValidarUrl(input);
         Assert.False(isValid);
         Assert.Contains("localhost", errorMessage, StringComparison.OrdinalIgnoreCase);
     }
@@ -59,7 +59,7 @@ public class UrlSecurityValidatorTests
     [InlineData("http://0.0.0.0")]
     public void ValidateUrl_RejectsPrivateAndLoopbackIPs(string input)
     {
-        var (isValid, errorMessage) = UrlSecurityValidator.ValidateUrl(input);
+        var (isValid, errorMessage) = ValidadorSegurancaUrl.ValidarUrl(input);
         Assert.False(isValid);
         Assert.Contains("privado", errorMessage, StringComparison.OrdinalIgnoreCase);
     }
@@ -70,7 +70,7 @@ public class UrlSecurityValidatorTests
     [InlineData("http://microsoft.com")]
     public void ValidateUrl_AcceptsValidPublicUrls(string input)
     {
-        var (isValid, errorMessage) = UrlSecurityValidator.ValidateUrl(input);
+        var (isValid, errorMessage) = ValidadorSegurancaUrl.ValidarUrl(input);
         Assert.True(isValid, errorMessage);
         Assert.Null(errorMessage);
     }
@@ -84,7 +84,7 @@ public class UrlSecurityValidatorTests
     [InlineData("slug_with_too_many_characters_exceeding_twenty", false)]
     public void IsValidSlug_ValidatesCustomSlugFormat(string slug, bool expected)
     {
-        var result = UrlSecurityValidator.IsValidSlug(slug);
+        var result = ValidadorSegurancaUrl.CodigoValido(slug);
         Assert.Equal(expected, result);
     }
 }

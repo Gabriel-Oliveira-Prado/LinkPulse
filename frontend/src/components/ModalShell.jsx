@@ -18,7 +18,7 @@ export const ModalShell = ({ children, onClose, labelledBy }) => {
     document.body.style.overflow = 'hidden';
     dialogRef.current?.querySelector(focusableSelector)?.focus();
 
-    const handleKeyDown = (event) => {
+    const tratarTeclaPressionada = (event) => {
       if (event.key === 'Escape') {
         onClose();
         return;
@@ -38,9 +38,9 @@ export const ModalShell = ({ children, onClose, labelledBy }) => {
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', tratarTeclaPressionada);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', tratarTeclaPressionada);
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus?.();
     };

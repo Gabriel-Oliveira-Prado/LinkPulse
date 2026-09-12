@@ -1,100 +1,94 @@
+using LinkPulse.Server.Dtos;
 using StackExchange.Redis;
 using System.Text.Json;
 
 namespace LinkPulse.Server.Services;
 
-public sealed record CachedLinkEntry(Guid Id, string UrlOriginal, bool Ativo, DateTimeOffset? ExpiraEm);
-
-public sealed class LinkCache(ILogger<LinkCache> logger, IConnectionMultiplexer? redis = null)
+public sealed class LinkCache(
+    ILogger<LinkCache> logger,
+    TimeProvider relogio,
+    IConnectionMultiplexer? redis = null)
 {
-    private const string KeyPrefix = "slug:";
+    private const string ChaveVersao = "linkpulse:cache:versao";
+    private const string PrefixoChave = "linkpulse:slug";
 
-    public async Task<CachedLinkEntry?> GetAsync(string slug)
+    public async Task<DadosRedirecionamentoDTO?> Obter(string codigo)
     {
         if (redis is null)
             return null;
 
         try
         {
-            var value = await redis.GetDatabase().StringGetAsync(GetKey(slug));
-            return value.HasValue ? JsonSerializer.Deserialize<CachedLinkEntry>(value.ToString()) : null;
+            var bancoRedis = redis.GetDatabase();
+            long versao = await ObterVersao(bancoRedis);
+            var valor = await bancoRedis.StringGetAsync(MontarChave(versao, codigo));
+            return valor.HasValue
+                ? JsonSerializer.Deserialize<DadosRedirecionamentoDTO>(valor.ToString())
+                : null;
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Falha ao ler o slug {Slug} do Redis; usando o banco de dados.", slug);
+            logger.LogWarning(exception, "Falha ao ler o código {Codigo} do Redis; usando o banco de dados.", codigo);
             return null;
         }
     }
 
-    public async Task SetAsync(string slug, CachedLinkEntry link)
+    public async Task Salvar(string codigo, DadosRedirecionamentoDTO link)
     {
         if (redis is null)
             return;
 
         try
         {
-            TimeSpan expiry = TimeSpan.FromHours(24);
-            if (link.ExpiraEm is { } expiresAt)
+            var bancoRedis = redis.GetDatabase();
+            long versao = await ObterVersao(bancoRedis);
+            TimeSpan validade = TimeSpan.FromHours(24);
+            if (link.ExpiraEm is { } expiraEm)
             {
-                var remaining = expiresAt - DateTimeOffset.UtcNow;
-                if (remaining <= TimeSpan.Zero)
+                var tempoRestante = expiraEm - relogio.GetUtcNow();
+                if (tempoRestante <= TimeSpan.Zero)
                     return;
 
-                if (remaining < expiry)
-                    expiry = remaining;
+                if (tempoRestante < validade)
+                    validade = tempoRestante;
             }
 
-            await redis.GetDatabase().StringSetAsync(GetKey(slug), JsonSerializer.Serialize(link), expiry);
+            await bancoRedis.StringSetAsync(
+                MontarChave(versao, codigo),
+                JsonSerializer.Serialize(link),
+                validade);
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Falha ao armazenar o slug {Slug} no Redis.", slug);
+            logger.LogWarning(exception, "Falha ao armazenar o código {Codigo} no Redis.", codigo);
         }
     }
 
-    public async Task RemoveAsync(string slug)
+    public async Task Remover(string codigo)
     {
         if (redis is null)
             return;
 
         try
         {
-            await redis.GetDatabase().KeyDeleteAsync(GetKey(slug));
+            var bancoRedis = redis.GetDatabase();
+            long versao = await ObterVersao(bancoRedis);
+            await bancoRedis.KeyDeleteAsync(MontarChave(versao, codigo));
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Falha ao invalidar o slug {Slug} no Redis.", slug);
+            logger.LogWarning(exception, "Falha ao invalidar o código {Codigo} no Redis.", codigo);
         }
     }
 
-    public async Task ClearAsync()
+    public async Task Limpar()
     {
         if (redis is null)
             return;
 
         try
         {
-            var database = redis.GetDatabase();
-            foreach (var endpoint in redis.GetEndPoints())
-            {
-                var server = redis.GetServer(endpoint);
-                if (server.IsReplica)
-                    continue;
-
-                var batch = new List<RedisKey>(500);
-                await foreach (var key in server.KeysAsync(database.Database, $"{KeyPrefix}*", pageSize: 500))
-                {
-                    batch.Add(key);
-                    if (batch.Count == 500)
-                    {
-                        await DeleteKeysAsync(database, batch);
-                        batch.Clear();
-                    }
-                }
-
-                if (batch.Count > 0)
-                    await DeleteKeysAsync(database, batch);
-            }
+            await redis.GetDatabase().StringIncrementAsync(ChaveVersao);
         }
         catch (Exception exception)
         {
@@ -102,8 +96,12 @@ public sealed class LinkCache(ILogger<LinkCache> logger, IConnectionMultiplexer?
         }
     }
 
-    private static Task DeleteKeysAsync(IDatabase database, IEnumerable<RedisKey> keys) =>
-        Task.WhenAll(keys.Select(key => database.KeyDeleteAsync(key)));
+    private static async Task<long> ObterVersao(IDatabase bancoRedis)
+    {
+        var valor = await bancoRedis.StringGetAsync(ChaveVersao);
+        return long.TryParse(valor.ToString(), out long versao) ? versao : 0;
+    }
 
-    private static RedisKey GetKey(string slug) => $"{KeyPrefix}{slug}";
+    private static RedisKey MontarChave(long versao, string codigo) =>
+        $"{PrefixoChave}:{versao}:{codigo}";
 }

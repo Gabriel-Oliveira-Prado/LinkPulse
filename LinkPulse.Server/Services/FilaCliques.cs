@@ -1,6 +1,6 @@
-using LinkPulse.Server.Data;
 using LinkPulse.Server.Models;
-using Microsoft.EntityFrameworkCore;
+using LinkPulse.Server.Interfaces;
+using System.Data.Common;
 using System.Threading.Channels;
 
 namespace LinkPulse.Server.Services;
@@ -17,22 +17,19 @@ public sealed class FilaCliques(ILogger<FilaCliques> logger)
 
     internal ChannelReader<byte> Leitor => _signal.Reader;
 
-    public async Task<bool> EnfileirarAsync(
-        LinkPulseDbContext db,
-        CliquePendente click,
+    public async Task Enfileirar(
+        IClique repositorio,
+        CliquePendente clique,
         CancellationToken cancellationToken)
     {
         try
         {
-            db.CliquesPendentes.Add(click);
-            await db.SaveChangesAsync(cancellationToken);
+            await repositorio.SalvarPendente(clique, cancellationToken);
             Sinalizar();
-            return true;
         }
-        catch (Exception exception) when (exception is DbUpdateException or OperationCanceledException)
+        catch (Exception exception) when (exception is DbException or OperationCanceledException)
         {
-            logger.LogError(exception, "Não foi possível persistir o clique {IdClique} na caixa de saída.", click.Id);
-            return false;
+            logger.LogError(exception, "Não foi possível persistir o clique {IdClique} na caixa de saída.", clique.Id);
         }
     }
 
@@ -41,13 +38,13 @@ public sealed class FilaCliques(ILogger<FilaCliques> logger)
     public void Concluir() => _signal.Writer.TryComplete();
 }
 
-public sealed class ProcessadorCliquesBackgroundService(
+public sealed class ProcessadorCliques(
     FilaCliques fila,
     IServiceScopeFactory scopeFactory,
-    ILogger<ProcessadorCliquesBackgroundService> logger) : BackgroundService
+    ILogger<ProcessadorCliques> logger) : BackgroundService
 {
-    private const int BatchSize = 100;
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+    private const int TamanhoLote = 100;
+    private static readonly TimeSpan IntervaloConsulta = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -55,12 +52,12 @@ public sealed class ProcessadorCliquesBackgroundService(
         {
             try
             {
-                while (await PersistirProximoLoteAsync(stoppingToken))
+                while (await PersistirProximoLote(stoppingToken))
                 {
                 }
 
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                timeout.CancelAfter(PollInterval);
+                timeout.CancelAfter(IntervaloConsulta);
                 try
                 {
                     await fila.Leitor.ReadAsync(timeout.Token);
@@ -71,6 +68,10 @@ public sealed class ProcessadorCliquesBackgroundService(
                 catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
                 {
                     /* O polling recupera eventos após reinícios e falhas transitórias. */
+                }
+                catch (ChannelClosedException)
+                {
+                    break;
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -91,31 +92,11 @@ public sealed class ProcessadorCliquesBackgroundService(
         await base.StopAsync(cancellationToken);
     }
 
-    private async Task<bool> PersistirProximoLoteAsync(CancellationToken cancellationToken)
+    private async Task<bool> PersistirProximoLote(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
-        var pending = await db.CliquesPendentes
-            .OrderBy(click => click.RegistradoEm)
-            .Take(BatchSize)
-            .ToListAsync(cancellationToken);
-
-        if (pending.Count == 0)
-            return false;
-
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        db.Cliques.AddRange(pending.Select(click => new Clique
-        {
-            Id = click.Id,
-            IdLink = click.IdLink,
-            RegistradoEm = click.RegistradoEm,
-            Referenciador = click.Referenciador,
-            TipoDispositivo = click.TipoDispositivo,
-            OrigemAcesso = click.OrigemAcesso
-        }));
-        db.CliquesPendentes.RemoveRange(pending);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return pending.Count == BatchSize;
+        var repositorio = scope.ServiceProvider.GetRequiredService<IClique>();
+        int processados = await repositorio.ProcessarPendentes(TamanhoLote, cancellationToken);
+        return processados == TamanhoLote;
     }
 }

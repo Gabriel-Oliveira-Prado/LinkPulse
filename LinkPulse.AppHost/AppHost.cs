@@ -19,15 +19,15 @@ var appRolePassword = builder.AddParameter(
     },
     secret: true,
     persist: true);
-var postgres = builder.AddPostgres("postgres")
+var servidorBanco = builder.AddPostgres("postgres")
     .WithDataVolume()
     .WithPgAdmin();
-var database = postgres.AddDatabase("linkpulse");
+var database = servidorBanco.AddDatabase("linkpulse");
 var runtimeDatabase = builder.AddConnectionString(
     "linkpulse-runtime",
     ReferenceExpression.Create(
-        $"Host={postgres.Resource.PrimaryEndpoint.Property(EndpointProperty.Host)};" +
-        $"Port={postgres.Resource.PrimaryEndpoint.Property(EndpointProperty.Port)};" +
+        $"Host={servidorBanco.Resource.PrimaryEndpoint.Property(EndpointProperty.Host)};" +
+        $"Port={servidorBanco.Resource.PrimaryEndpoint.Property(EndpointProperty.Port)};" +
         $"Database={database.Resource.DatabaseName};" +
         $"Username={runtimeRole};Password={appRolePassword}"));
 
@@ -44,7 +44,6 @@ var server = builder.AddProject<Projects.LinkPulse_Server>("server")
     })
     .WithReference(cache)
     .WithReference(runtimeDatabase)
-    .WithEnvironment("Database__Provider", "PostgreSQL")
     .WaitFor(cache)
     .WaitFor(database)
     .WaitForCompletion(migrator)
@@ -53,7 +52,7 @@ var server = builder.AddProject<Projects.LinkPulse_Server>("server")
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Parameters:resend-api-token"]))
 {
     var resendApiToken = builder.AddParameter("resend-api-token", secret: true);
-    server.WithEnvironment("Email__ApiToken", resendApiToken);
+    server.WithEnvironment("Email__TokenApi", resendApiToken);
 }
 
 var webfrontend = builder.AddViteApp("webfrontend", "../frontend")

@@ -1,82 +1,105 @@
+extern alias MigratorAssembly;
+
 using LinkPulse.Server.Data;
+using LinkPulse.Server.Configuration;
+using LinkPulse.Server.Dtos;
+using LinkPulse.Server.Security;
 using LinkPulse.Server.Services;
-using Microsoft.Data.Sqlite;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Npgsql;
 using System.Collections.Concurrent;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+using InicializadorRlsBanco = MigratorAssembly::LinkPulse.Migrator.InicializadorRlsBanco;
 
 namespace LinkPulse.Tests.Integration;
 
-public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>
+public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly string _connectionString =
-        $"Data Source=LinkPulseTests-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Default Timeout=10";
-    private readonly SqliteConnection _keepAliveConnection;
-    public TestAuthEmailSender EmailSender { get; } = new();
+    private readonly PostgreSqlContainer _banco = new PostgreSqlBuilder("postgres:18.3")
+        .WithDatabase("linkpulse_testes")
+        .WithUsername("postgres")
+        .WithPassword("LinkPulse-Testes-Admin-2026")
+        .Build();
+    private string? _conexaoAdministrativa;
+    private string? _conexaoAplicacao;
 
-    public LinkPulseWebFactory()
+    public EmissorEmailAutenticacaoTeste EmissorEmail { get; } = new();
+
+    async Task IAsyncLifetime.InitializeAsync()
     {
-        _keepAliveConnection = new SqliteConnection(_connectionString);
-        _keepAliveConnection.Open();
+        await _banco.StartAsync();
+        _conexaoAdministrativa = _banco.GetConnectionString();
+
+        var options = new DbContextOptionsBuilder<LinkPulseDbContext>()
+            .UseNpgsql(_conexaoAdministrativa)
+            .Options;
+        await using var db = new LinkPulseDbContext(options);
+        await db.Database.MigrateAsync();
+
+        const string senhaAplicacao = "LinkPulse-Testes-Role-2026-Segura";
+        await InicializadorRlsBanco.ProvisionarPerfilAplicacao(db, senhaAplicacao);
+
+        var conexao = new NpgsqlConnectionStringBuilder(_banco.GetConnectionString())
+        {
+            Username = InicializadorRlsBanco.PerfilAplicacao,
+            Password = senhaAplicacao
+        };
+        _conexaoAplicacao = conexao.ConnectionString;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        string conexaoAplicacao = _conexaoAplicacao
+            ?? throw new InvalidOperationException("A conexão de testes ainda não foi criada.");
+        string conexaoAdministrativa = _conexaoAdministrativa
+            ?? throw new InvalidOperationException("A conexão administrativa de testes ainda não foi criada.");
+
         builder.UseEnvironment("Testing");
         builder.UseSetting("CustomDomains:Allowed:0", "go.example.test");
-        builder.ConfigureLogging(logging => logging.ClearProviders());
-
+        builder.UseSetting("ConnectionStrings:linkpulse-runtime", conexaoAplicacao);
         builder.ConfigureServices(services =>
         {
-            /* SQLite em memória preserva traduções, constraints e cascatas nos testes. */
-            services.RemoveAll<DbContextOptions<LinkPulseDbContext>>();
-            services.RemoveAll<DbContextOptions>();
-            services.RemoveAll<LinkPulseDbContext>();
-
-            services.AddDbContext<LinkPulseDbContext>(options =>
-                options.UseSqlite(_connectionString));
-
             services.RemoveAll(typeof(StackExchange.Redis.IConnectionMultiplexer));
-            services.RemoveAll<IAuthEmailSender>();
-            services.AddSingleton<IAuthEmailSender>(EmailSender);
-
+            services.RemoveAll<LinkPulseDbContext>();
+            services.RemoveAll<DbContextOptions<LinkPulseDbContext>>();
+            services.AddDbContext<LinkPulseDbContext>(options =>
+                options.UseNpgsql(conexaoAdministrativa));
+            services.RemoveAll<EmissorEmailAutenticacao>();
+            services.AddSingleton<EmissorEmailAutenticacao>(EmissorEmail);
         });
     }
 
-    protected override IHost CreateHost(IHostBuilder builder)
+    async Task IAsyncLifetime.DisposeAsync()
     {
-        var host = base.CreateHost(builder);
-        using var scope = host.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<LinkPulseDbContext>().Database.EnsureCreated();
-        return host;
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        base.Dispose(disposing);
-        if (disposing)
-            _keepAliveConnection.Dispose();
+        await base.DisposeAsync();
+        await _banco.DisposeAsync();
     }
 }
 
-public sealed class TestAuthEmailSender : IAuthEmailSender
+public sealed class EmissorEmailAutenticacaoTeste : EmissorEmailAutenticacao
 {
     private readonly ConcurrentDictionary<string, string> _tokens = new(StringComparer.OrdinalIgnoreCase);
 
-    public bool IsConfigured => true;
+    public EmissorEmailAutenticacaoTeste()
+        : base(Options.Create(new ConfiguracaoEmail()))
+    {
+    }
 
-    public Task SendPasswordResetAsync(
-        string email,
-        string token,
+    public override bool Configurado => true;
+
+    public override Task EnviarRedefinicao(
+        EmailRedefinicaoSenhaDTO dados,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        _tokens[email] = token;
+        _tokens[dados.Email] = dados.Token;
         return Task.CompletedTask;
     }
 
