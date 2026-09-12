@@ -61,13 +61,12 @@ public static class InicializadorRlsBanco
         END
         $role$;
 
-        GRANT USAGE ON SCHEMA public TO linkpulse_app;
         GRANT USAGE ON SCHEMA linkpulse TO linkpulse_app;
-        GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO linkpulse_app;
-        GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO linkpulse_app;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public
+        GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA linkpulse TO linkpulse_app;
+        GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA linkpulse TO linkpulse_app;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA linkpulse
           GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO linkpulse_app;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public
+        ALTER DEFAULT PRIVILEGES IN SCHEMA linkpulse
           GRANT USAGE, SELECT ON SEQUENCES TO linkpulse_app;
         REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA public FROM PUBLIC;
         REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA linkpulse FROM PUBLIC;

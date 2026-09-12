@@ -17,6 +17,10 @@ public class LinkPulseDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // Mantém tabelas e procedures da aplicação juntas, sem misturá-las
+        // com os objetos administrativos do PostgreSQL no schema public.
+        modelBuilder.HasDefaultSchema("linkpulse");
+
         modelBuilder.Entity<LinkEncurtado>(entity =>
         {
             entity.ToTable("LinksEncurtados");

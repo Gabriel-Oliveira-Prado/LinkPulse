@@ -100,6 +100,10 @@ public sealed class DatabaseSchemaTests(LinkPulseWebFactory fabrica)
         Assert.Contains(
             "ALTER PROCEDURE public.sp_definir_contexto_sessao(text, text, text)",
             script);
+        Assert.Contains("ALTER TABLE \"Usuarios\" SET SCHEMA linkpulse", script);
+        Assert.Contains("ALTER TABLE \"LinksEncurtados\" SET SCHEMA linkpulse", script);
+        Assert.Contains("pg_get_functiondef(rotina.oid)", script);
+        Assert.Contains("'public.\"', 'linkpulse.\"'", script);
         Assert.DoesNotContain("CREATE FUNCTION public.fn_", script);
         Assert.DoesNotContain("AgenteUsuario", script);
         Assert.DoesNotContain("CREATE TABLE \"Accounts\"", script);
@@ -160,7 +164,7 @@ public sealed class DatabaseSchemaTests(LinkPulseWebFactory fabrica)
         var tabelas = await LerPrimeiraColuna(db, """
             SELECT table_name
             FROM information_schema.tables
-            WHERE table_schema = 'public';
+            WHERE table_schema = 'linkpulse';
             """);
         Assert.Contains("Usuarios", tabelas);
         Assert.Contains("LinksEncurtados", tabelas);
@@ -170,13 +174,21 @@ public sealed class DatabaseSchemaTests(LinkPulseWebFactory fabrica)
         var tabelasComRls = await LerPrimeiraColuna(db, """
             SELECT relname
             FROM pg_class
-            WHERE relnamespace = 'public'::regnamespace
+            WHERE relnamespace = 'linkpulse'::regnamespace
               AND relrowsecurity
               AND relforcerowsecurity;
             """);
         Assert.Contains("LinksEncurtados", tabelasComRls);
         Assert.Contains("Cliques", tabelasComRls);
         Assert.Contains("CliquesPendentes", tabelasComRls);
+
+        var tabelasDominioEmPublic = await LerPrimeiraColuna(db, """
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+              AND table_name IN ('Usuarios', 'LinksEncurtados', 'Cliques', 'CliquesPendentes');
+            """);
+        Assert.Empty(tabelasDominioEmPublic);
 
         var rotinas = await LerPrimeiraColuna(db, """
             SELECT proname || ':' || prokind::text
@@ -196,6 +208,15 @@ public sealed class DatabaseSchemaTests(LinkPulseWebFactory fabrica)
         Assert.Contains("sp_consultar_redirecionamento:p", rotinas);
         Assert.DoesNotContain("sp_consultar_horarios_cliques:p", rotinas);
         Assert.DoesNotContain(rotinas, rotina => rotina.EndsWith(":f", StringComparison.Ordinal));
+
+        var rotinasReferenciandoPublic = await LerPrimeiraColuna(db, """
+            SELECT proname
+            FROM pg_proc
+            WHERE pronamespace = 'linkpulse'::regnamespace
+              AND prokind = 'p'
+              AND pg_get_functiondef(oid) LIKE '%public."%';
+            """);
+        Assert.Empty(rotinasReferenciandoPublic);
 
         Assert.Equal(4, new[] { idUsuario, idLink, idClique, idCliquePendente }.Distinct().Count());
         Assert.Equal(idUsuario,

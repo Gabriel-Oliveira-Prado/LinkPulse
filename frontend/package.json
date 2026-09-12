@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test vite.config.test.js src/lib/limitesLinks.test.js",
+    "test": "node --test vite.config.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

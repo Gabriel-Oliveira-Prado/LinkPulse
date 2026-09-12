@@ -17,6 +17,7 @@ namespace LinkPulse.Server.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("linkpulse")
                 .HasAnnotation("ProductVersion", "10.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -64,7 +65,7 @@ namespace LinkPulse.Server.Migrations
                     b.HasIndex("IdLink", "RegistradoEm")
                         .HasDatabaseName("IX_Cliques_IdLink_RegistradoEm");
 
-                    b.ToTable("Cliques", (string)null);
+                    b.ToTable("Cliques", "linkpulse");
                 });
 
             modelBuilder.Entity("LinkPulse.Server.Models.CliquePendente", b =>
@@ -109,7 +110,7 @@ namespace LinkPulse.Server.Migrations
                     b.HasIndex("RegistradoEm")
                         .HasDatabaseName("IX_CliquesPendentes_RegistradoEm");
 
-                    b.ToTable("CliquesPendentes", (string)null);
+                    b.ToTable("CliquesPendentes", "linkpulse");
                 });
 
             modelBuilder.Entity("LinkPulse.Server.Models.LinkEncurtado", b =>
@@ -188,7 +189,7 @@ namespace LinkPulse.Server.Migrations
                     b.HasIndex("IdProprietario", "Pasta")
                         .HasDatabaseName("IX_LinksEncurtados_IdProprietario_Pasta");
 
-                    b.ToTable("LinksEncurtados", (string)null);
+                    b.ToTable("LinksEncurtados", "linkpulse");
                 });
 
             modelBuilder.Entity("LinkPulse.Server.Models.Usuario", b =>
@@ -257,7 +258,7 @@ namespace LinkPulse.Server.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_Usuarios_IdProprietario");
 
-                    b.ToTable("Usuarios", (string)null);
+                    b.ToTable("Usuarios", "linkpulse");
                 });
 
             modelBuilder.Entity("LinkPulse.Server.Models.Clique", b =>

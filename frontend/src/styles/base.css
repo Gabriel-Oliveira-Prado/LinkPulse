@@ -1,0 +1,143 @@
+:root {
+  --color-bg: #F0F2F5;
+  --color-surface: #FFFFFF;
+  --color-surface-hover: #E7EAEE;
+  --color-accent: #1E3A5F;
+  --color-accent-hover: #16293F;
+  --color-on-accent: #FFFFFF;
+  --color-accent-glow: rgba(30, 58, 95, 0.07);
+  --color-accent-border: rgba(30, 58, 95, 0.22);
+  --color-teal: #3E7C82;
+  --color-teal-bg: rgba(62, 124, 130, 0.1);
+
+  --color-text-primary: #1A2333;
+  --color-text-secondary: #5B6472;
+  --color-text-muted: #8B93A1;
+  --color-border: #DCE0E6;
+  --color-border-hover: #C5CAD3;
+  --color-danger: #B3402F;
+  --color-danger-bg: #FBEEEC;
+  --color-danger-border: #E8C4BC;
+  --color-success: #2F6B44;
+  --color-success-bg: #E7F2EB;
+  --color-success-border: #C7DFCE;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --radius-main: 8px;
+
+  --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.07);
+  --shadow-raised: 0 4px 16px rgba(16, 24, 40, 0.09);
+
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+
+  font-family: var(--font-sans);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg);
+  color-scheme: light;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(var(--color-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+  background-attachment: fixed;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+  overflow-x: hidden;
+  opacity: 1;
+}
+
+::-webkit-scrollbar {
+  width: var(--space-2);
+  height: var(--space-2);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: var(--radius-main);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-hover);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+

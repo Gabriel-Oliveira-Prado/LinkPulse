@@ -1,0 +1,136 @@
+@media (max-width: 640px) {
+  .btn-responsive-submit {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .main-container {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .header-container {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .filter-item-search,
+  .filter-item-folder,
+  .filter-item-tag,
+  .filter-item-select,
+  .filter-item-date {
+    width: 100%;
+    min-width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .device-breakdown-container {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-container {
+    justify-content: center;
+  }
+
+  .header-brand {
+    width: 100%;
+  }
+
+  .header-nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .account-menu {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .account-menu__username {
+    display: none;
+  }
+
+  .account-dialog {
+    max-height: calc(100dvh - 32px);
+    padding: var(--space-4);
+  }
+
+  .account-dialog__header {
+    gap: var(--space-2);
+  }
+
+  .account-dialog__header h2 {
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+
+  .account-settings-list > button {
+    min-width: 0;
+  }
+
+  .account-settings-list > button span {
+    min-width: 0;
+  }
+
+  .account-settings-list small {
+    overflow-wrap: anywhere;
+  }
+
+  .qr-code-dialog__actions {
+    grid-template-columns: 1fr;
+  }
+
+  .swal2-container {
+    padding: var(--space-3) !important;
+  }
+
+  .swal2-popup {
+    width: 100% !important;
+    padding: var(--space-4) !important;
+  }
+
+  .swal2-title {
+    padding-right: 0 !important;
+    padding-left: 0 !important;
+    overflow-wrap: anywhere;
+    font-size: 1.35rem !important;
+  }
+
+  .swal2-html-container {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+  }
+
+  .swal2-actions {
+    width: 100%;
+    gap: var(--space-2);
+  }
+
+  .swal2-actions button {
+    flex: 1 1 140px;
+    margin: 0 !important;
+  }
+
+  .site-footer {
+    flex-direction: column;
+  }
+
+  .legal-page {
+    padding-top: var(--space-6);
+  }
+
+  .legal-page__title-row {
+    align-items: flex-start;
+  }
+}
+

@@ -2,6 +2,8 @@ using LinkPulse.Server.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using System.Security.Claims;
 
 namespace LinkPulse.Server.Security;
@@ -71,30 +73,54 @@ public sealed class EventosCookieSessao : CookieAuthenticationEvents
     }
 }
 
-public sealed class FiltroAntifalsificacao(IAntiforgery antiforgery) : IEndpointFilter
+public sealed class FiltroAntifalsificacao(IAntiforgery antiforgery)
+    : IEndpointFilter, IAsyncAuthorizationFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        if (HttpMethods.IsGet(context.HttpContext.Request.Method) ||
-            HttpMethods.IsHead(context.HttpContext.Request.Method) ||
-            HttpMethods.IsOptions(context.HttpContext.Request.Method))
-        {
+        if (!RequerValidacao(context.HttpContext.Request.Method) ||
+            await TokenValido(context.HttpContext))
             return await next(context);
-        }
 
+        return Results.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Requisição inválida",
+            detail: MensagemTokenInvalido);
+    }
+
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
+    {
+        if (!RequerValidacao(context.HttpContext.Request.Method) ||
+            await TokenValido(context.HttpContext))
+            return;
+
+        context.Result = new BadRequestObjectResult(new ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "Requisição inválida",
+            Detail = MensagemTokenInvalido
+        });
+    }
+
+    private const string MensagemTokenInvalido =
+        "O token de segurança está ausente ou expirou. Atualize a página e tente novamente.";
+
+    private static bool RequerValidacao(string metodo) =>
+        !HttpMethods.IsGet(metodo) &&
+        !HttpMethods.IsHead(metodo) &&
+        !HttpMethods.IsOptions(metodo);
+
+    private async Task<bool> TokenValido(HttpContext contexto)
+    {
         try
         {
-            await antiforgery.ValidateRequestAsync(context.HttpContext);
+            await antiforgery.ValidateRequestAsync(contexto);
+            return true;
         }
         catch (AntiforgeryValidationException)
         {
-            return Results.Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Requisição inválida",
-                detail: "O token de segurança está ausente ou expirou. Atualize a página e tente novamente.");
+            return false;
         }
-
-        return await next(context);
     }
 }
 

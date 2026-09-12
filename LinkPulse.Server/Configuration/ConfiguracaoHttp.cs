@@ -28,7 +28,7 @@ public static class ConfiguracaoHttp
 
         // A aplicação possui controllers de API, mas não usa Views nem Razor.
         builder.Services.AddControllers(options =>
-            options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+            options.Filters.AddService<FiltroAntifalsificacao>());
 
         ConfigurarErrosDeValidacao(builder.Services);
         builder.Services.AddValidatorsFromAssemblyContaining<ValidadorCriarLink>();

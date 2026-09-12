@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, LogOut, ShieldCheck, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Button } from './Button.jsx';
-import { PasswordInput } from './AccountDialog.jsx';
+import { PasswordInput } from './PasswordInput.jsx';
 import { ModalShell } from './ModalShell.jsx';
 
 export const AccountSettingsDialog = ({ email, onClose, onSessionChanged }) => {
@@ -51,7 +51,10 @@ export const AccountSettingsDialog = ({ email, onClose, onSessionChanged }) => {
       <div className="account-dialog__header">
         <div>
           <span className="account-dialog__eyebrow">{email}</span>
-          <h2 id="account-settings-title">Segurança da conta</h2>
+          <div className="account-dialog__title-row">
+            <ShieldCheck size={22} className="account-dialog__title-icon" />
+            <h2 id="account-settings-title">Segurança da conta</h2>
+          </div>
         </div>
         <button type="button" className="account-dialog__close" onClick={onClose} aria-label="Fechar">
           <X size={19} />
@@ -92,7 +95,6 @@ export const AccountSettingsDialog = ({ email, onClose, onSessionChanged }) => {
 
       {view === 'revoke' && (
         <div className="account-dialog__form account-settings-form">
-          <ShieldCheck size={30} className="account-settings-icon" />
           <p className="account-dialog__description">
             Todos os cookies desta conta serão invalidados. Você continuará como visitante neste navegador.
           </p>

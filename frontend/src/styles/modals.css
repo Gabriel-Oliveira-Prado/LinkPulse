@@ -1,0 +1,347 @@
+.account-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(13, 20, 29, 0.64);
+  backdrop-filter: blur(4px);
+  overscroll-behavior: contain;
+}
+
+.account-dialog {
+  width: min(100%, 440px);
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-main);
+  background: var(--color-surface);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+}
+
+.account-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.account-dialog__header > div {
+  min-width: 0;
+}
+
+.account-dialog__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.account-dialog__title-icon {
+  flex: 0 0 auto;
+  margin-top: var(--space-1);
+  color: var(--color-accent);
+}
+
+.account-dialog__header h2 {
+  margin-top: var(--space-1);
+  color: var(--color-text-primary);
+  font-size: 1.3rem;
+}
+
+.account-dialog__eyebrow {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--color-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.account-dialog__close {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-main);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.account-dialog__tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-top: var(--space-5);
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-main);
+  background: var(--color-bg);
+}
+
+.account-dialog__tabs button {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-main) - 3px);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-dialog__tabs button.is-active {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.account-dialog__description,
+.account-dialog__guest-note {
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.account-dialog__description {
+  margin: var(--space-4) 0;
+}
+
+.account-dialog__form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.account-dialog__hint {
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.account-dialog__hint.is-valid {
+  color: var(--color-success);
+}
+
+.account-dialog__error {
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-main);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: 0.8rem;
+}
+
+.account-dialog__guest-note {
+  margin: var(--space-4) 0 0;
+  text-align: center;
+}
+
+.account-dialog__legal-note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.account-dialog__legal-note a {
+  color: var(--color-accent);
+  text-underline-offset: 2px;
+}
+
+.account-password-toggle {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-main);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.account-password-toggle:hover,
+.account-password-toggle:focus-visible {
+  background: var(--color-accent-glow);
+  color: var(--color-accent);
+}
+
+.account-dialog__footer-actions {
+  margin-top: var(--space-4);
+  text-align: center;
+}
+
+.account-dialog__footer-actions button {
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-recovery-code {
+  display: block;
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+  border: 1px dashed var(--color-accent);
+  border-radius: var(--radius-main);
+  background: var(--color-accent-glow);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: center;
+  user-select: all;
+}
+
+.account-settings-list {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.account-settings-list > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-main);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.account-settings-list > button:hover,
+.account-settings-list > button:focus-visible {
+  border-color: var(--color-accent);
+}
+
+.account-settings-list > button span {
+  display: grid;
+  gap: 2px;
+}
+
+.account-settings-list strong {
+  color: var(--color-text-primary);
+  font-size: 0.86rem;
+}
+
+.account-settings-list small {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.account-settings-list > button.is-danger,
+.account-settings-list > button.is-danger strong {
+  color: var(--color-danger);
+}
+
+.account-settings-form {
+  margin-top: var(--space-4);
+}
+
+.account-settings-icon {
+  color: var(--color-accent);
+}
+
+.account-delete-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.qr-code-panel {
+  display: grid;
+  width: fit-content;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-main);
+  background: #fff;
+  color: #344054;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.qr-code-dialog__body {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.qr-code-dialog__url {
+  display: block;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-main);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qr-code-dialog__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.swal-form-grid {
+  display: grid;
+  gap: var(--space-2);
+  text-align: left;
+}
+
+.swal2-container {
+  padding: var(--space-4) !important;
+}
+
+.swal2-popup {
+  max-width: 440px;
+}
+
+.swal-form-grid label {
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.swal-form-grid .swal2-input {
+  width: 100%;
+  margin: 0 0 var(--space-2);
+  box-sizing: border-box;
+}
+
+.swal-form-grid small {
+  color: var(--color-text-muted);
+}
+

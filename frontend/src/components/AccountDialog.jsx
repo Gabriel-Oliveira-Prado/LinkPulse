@@ -1,33 +1,12 @@
 import React, { useState } from 'react';
-import { Check, Copy, Eye, EyeOff, KeyRound, LockKeyhole, Mail, MailCheck, X } from 'lucide-react';
+import { Check, Copy, KeyRound, Mail, MailCheck, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Button } from './Button.jsx';
 import { Input } from './Input.jsx';
 import { ModalShell } from './ModalShell.jsx';
+import { PasswordInput } from './PasswordInput.jsx';
 
-export const PasswordInput = ({ label, ...props }) => {
-  const [visible, setVisible] = useState(false);
-  return (
-    <Input
-      {...props}
-      label={label}
-      icon={<LockKeyhole size={17} />}
-      type={visible ? 'text' : 'password'}
-      suffix={(
-        <button
-          type="button"
-          className="account-password-toggle"
-          onClick={() => setVisible((current) => !current)}
-          aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
-        >
-          {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
-      )}
-    />
-  );
-};
-
-export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '', motivo = null }) => {
+export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '' }) => {
   const [mode, setMode] = useState(resetToken ? 'reset' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -178,9 +157,7 @@ export const AccountDialog = ({ onClose, onAuthenticated, resetToken = '', motiv
       )}
 
       <p className="account-dialog__description">
-        {motivo && !isRecovery && !isForgot && !isReset
-          ? motivo
-          : isRegister
+        {isRegister
           ? 'Seus links de visitante serão mantidos e poderão ser acessados em outros navegadores.'
           : isRecovery
             ? 'Use o código salvo ao criar a conta. Após a recuperação, você receberá um novo código.'

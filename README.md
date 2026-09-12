@@ -269,7 +269,7 @@ O frontend também pode ser rodado separadamente com `npm run dev` dentro de `fr
 
 O `LinkPulse.Migrator` aplica as migrations PostgreSQL com a conexão administrativa, provisiona a role limitada `linkpulse_app` e encerra. Somente depois o servidor inicia com a conexão limitada. O PostgreSQL é o único banco suportado; ao executar o servidor sem o AppHost, configure `ConnectionStrings:linkpulse-runtime` e execute o migrador antes.
 
-As tabelas de domínio usam nomes em português: `Usuarios`, `LinksEncurtados`, `Cliques` e `CliquesPendentes`. Todas possuem um `Id` GUID como chave primária. Links de contas usam `IdUsuario` como chave estrangeira para `Usuarios`; em links de visitantes, esse campo permanece nulo e a propriedade continua protegida pelo identificador de sessão.
+As tabelas de domínio ficam no schema `linkpulse` e usam nomes em português: `Usuarios`, `LinksEncurtados`, `Cliques` e `CliquesPendentes`. Todas possuem um `Id` GUID como chave primária. Links de contas usam `IdUsuario` como chave estrangeira para `Usuarios`; em links de visitantes, esse campo permanece nulo e a propriedade continua protegida pelo identificador de sessão. Apenas `__EFMigrationsHistory`, metadado interno do EF Core, permanece em `public` para preservar com segurança o histórico de bancos já existentes.
 
 ---
 
@@ -535,7 +535,7 @@ No modo visitante, apagar os cookies perde o vínculo administrativo com os link
 
 ### Sobre RLS
 
-O AppHost usa PostgreSQL e habilita/força policies RLS em `LinksEncurtados`, `Cliques` e `CliquesPendentes`. As procedures ficam isoladas no schema `linkpulse`; as tabelas continuam no schema `public`. O servidor conecta com `linkpulse_app`, uma role sem `SUPERUSER` e sem `BYPASSRLS`; a conexão administrativa permanece isolada no migrador. Ao abrir uma conexão ou detectar mudança de identidade no mesmo request, a `DbSession` chama `linkpulse.sp_definir_contexto_sessao`: `proprietario` para a API autenticada, `publico` para redirecionamentos e `interno` para workers. Nas sessões de proprietário, também informa `linkpulse.id_proprietario` e, quando há conta, `linkpulse.id_usuario`; as demais procedures consultam esse contexto em vez de aceitar IDs de proprietário vindos do frontend. Escopo ausente ou inválido não recebe acesso às tabelas protegidas.
+O AppHost usa PostgreSQL e habilita/força policies RLS em `linkpulse.LinksEncurtados`, `linkpulse.Cliques` e `linkpulse.CliquesPendentes`. Procedures e tabelas de domínio ficam juntas no schema `linkpulse`; somente o histórico administrativo de migrations do EF Core permanece em `public`. O servidor conecta com `linkpulse_app`, uma role sem `SUPERUSER` e sem `BYPASSRLS`; a conexão administrativa permanece isolada no migrador. Ao abrir uma conexão ou detectar mudança de identidade no mesmo request, a `DbSession` chama `linkpulse.sp_definir_contexto_sessao`: `proprietario` para a API autenticada, `publico` para redirecionamentos e `interno` para workers. Nas sessões de proprietário, também informa `linkpulse.id_proprietario` e, quando há conta, `linkpulse.id_usuario`; as demais procedures consultam esse contexto em vez de aceitar IDs de proprietário vindos do frontend. Escopo ausente ou inválido não recebe acesso às tabelas protegidas.
 
 ---
 
@@ -638,12 +638,18 @@ As migrations ficam no Server porque o `LinkPulseDbContext` pertence a esse proj
 
 | Pasta ou arquivo | Papel |
 |---|---|
-| `src/pages/Home.jsx` | Criação do link e resultado imediato |
-| `src/pages/Dashboard.jsx` | Listagem paginada, filtros e gerenciamento |
+| `src/App.jsx` | Coordena navegação, sessão e modais globais |
+| `src/pages/Home.jsx` | Carrega os links recentes e organiza a criação de links |
+| `src/pages/Dashboard.jsx` | Coordena listagem paginada, filtros e ações de gerenciamento |
 | `src/pages/LinkStats.jsx` | Histórico, comparação, canais e dispositivos |
-| `src/components` | Elementos reutilizáveis, conta, QR Code, logo e carregamento |
-| `src/lib/api.js` | Sessão, CSRF, timeout e chamadas centralizadas à API |
+| `src/pages/LegalPage.jsx` | Conteúdo das páginas de privacidade, termos e cookies |
+| `src/components` | Elementos compartilhados, como cabeçalho, rodapé, modais e campos |
+| `src/components/home` | Formulário de criação e lista de links recentes |
+| `src/components/dashboard` | Resumo, filtros e tabela do dashboard |
+| `src/lib/api.js` | Fachada única importada pelas telas para acessar a API |
+| `src/lib/api` | Cliente HTTP, CSRF e operações separadas de autenticação e links |
 | `src/lib/linkUrls.js` | Montagem segura das URLs curtas e de QR Code |
+| `src/styles` | CSS separado por base, layout, telas, modais e responsividade |
 
 ### Testes
 
