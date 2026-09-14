@@ -32,9 +32,8 @@ public static class OrganizacaoLinks
             ? new List<string>()
             : serializado.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
 
-    public static bool TentarNormalizarDominioPermitido(
+    public static bool TentarNormalizarDominio(
         string? dominioSolicitado,
-        IConfiguration configuracao,
         out string? dominioNormalizado)
     {
         dominioNormalizado = null;
@@ -42,21 +41,18 @@ public static class OrganizacaoLinks
             return true;
 
         string candidato = dominioSolicitado.Trim().TrimEnd('.').ToLowerInvariant();
-        if (Uri.CheckHostName(candidato) != UriHostNameType.Dns)
+        if (candidato.Contains("://", StringComparison.Ordinal) ||
+            candidato.IndexOfAny(['/', '\\', ':', '?', '#']) >= 0 ||
+            !candidato.Contains('.') ||
+            Uri.CheckHostName(candidato) != UriHostNameType.Dns)
             return false;
-
-        string[] dominiosPermitidos = configuracao
-            .GetSection("CustomDomains:Allowed")
-            .Get<string[]>() ?? Array.Empty<string>();
-        if (!dominiosPermitidos.Any(dominio =>
-            string.Equals(dominio.Trim().TrimEnd('.'), candidato, StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
 
         dominioNormalizado = candidato;
         return true;
     }
+
+    public static bool DominioValido(string? dominio) =>
+        TentarNormalizarDominio(dominio, out _);
 
     public static string EscaparCsv(string valor)
     {

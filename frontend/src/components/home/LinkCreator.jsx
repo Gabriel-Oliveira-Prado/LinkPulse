@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, Calendar, Check, Copy, ExternalLink, Folder, Globe, Link2, QrCode, Tag } from 'lucide-react';
 import { api } from '../../lib/api.js';
+import { normalizarDominioPersonalizado, obterErroDominioPersonalizado } from '../../lib/customDomains.js';
 import { obterUrlCurta } from '../../lib/linkUrls.js';
 import { showAlert, showToast } from '../../lib/swal.js';
 import { Button } from '../Button.jsx';
@@ -26,6 +27,17 @@ export const LinkCreator = ({ onCreated, onViewDashboard }) => {
     event.preventDefault();
     if (!originalUrl.trim()) return;
 
+    const domainError = obterErroDominioPersonalizado(customDomain);
+    if (domainError) {
+      await showAlert({
+        title: 'Confira o domínio personalizado',
+        text: domainError,
+        icon: 'info',
+        confirmButtonText: 'Entendi'
+      });
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
@@ -37,7 +49,9 @@ export const LinkCreator = ({ onCreated, onViewDashboard }) => {
         expiraEm: expiresAt ? new Date(expiresAt).toISOString() : undefined,
         pasta: folder.trim() || undefined,
         etiquetas: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
-        dominioPersonalizado: customDomain.trim() || undefined
+        dominioPersonalizado: customDomain
+          ? normalizarDominioPersonalizado(customDomain)
+          : undefined
       };
 
       const result = await api.criarLink(payload);
@@ -93,7 +107,6 @@ export const LinkCreator = ({ onCreated, onViewDashboard }) => {
                 value={originalUrl}
                 onChange={(event) => setOriginalUrl(event.target.value)}
                 icon={<Globe size={18} />}
-                tabIndex={1}
                 required
               />
             </div>
@@ -102,7 +115,6 @@ export const LinkCreator = ({ onCreated, onViewDashboard }) => {
               isLoading={loading}
               icon={<Link2 size={18} />}
               size="lg"
-              tabIndex={2}
               className="btn-responsive-submit"
             >
               Encurtar
@@ -150,13 +162,13 @@ export const LinkCreator = ({ onCreated, onViewDashboard }) => {
                 hint="Separe por vírgulas. Até 8 etiquetas."
               />
               <Input
-                label="Domínio personalizado (opcional)"
+                label="Domínio do link curto (opcional)"
                 placeholder="go.seudominio.com"
                 value={customDomain}
                 onChange={(event) => setCustomDomain(event.target.value)}
                 icon={<Globe size={16} />}
                 maxLength={253}
-                hint="Precisa estar autorizado no servidor e com DNS/TLS configurado."
+                hint="Use um domínio que você controla, sem https://. O DNS e o HTTPS devem apontar para esta instalação do LinkPulse."
               />
             </div>
           )}

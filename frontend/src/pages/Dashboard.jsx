@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Swal from 'sweetalert2';
 import { api } from '../lib/api.js';
+import { useLinks } from '../hooks/useLinks.js';
 import { Card } from '../components/Card.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { PulseLoader } from '../components/PulseLoader.jsx';
@@ -9,47 +10,26 @@ import { DashboardFilters } from '../components/dashboard/DashboardFilters.jsx';
 import { DashboardSummary } from '../components/dashboard/DashboardSummary.jsx';
 import { LinksTable } from '../components/dashboard/LinksTable.jsx';
 import { showConfirm, showAlert, showToast } from '../lib/swal.js';
+import { normalizarDominioPersonalizado, obterErroDominioPersonalizado } from '../lib/customDomains.js';
 
 export const Dashboard = ({ onSelectStats }) => {
-  const [pagedData, setPagedData] = useState(null);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [dateFilter, setDateFilter] = useState('');
-  const [folderFilter, setFolderFilter] = useState('');
-  const [tagFilter, setTagFilter] = useState('');
+  const { pagedData, page, loading, error, filters, setPage, changeFilters, clearFilters, refresh } = useLinks();
+  const [saving, setSaving] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [qrLink, setQrLink] = useState(null);
 
-  const buscarLinks = useCallback(async (targetPage) => {
+  const executarAlteracao = async (operacao, mensagemSucesso, mensagemErro) => {
+    setSaving(true);
     try {
-      setLoading(true);
-      setError(null);
-      const res = await api.obterLinks(targetPage, 10, {
-        busca: searchQuery.trim(),
-        status: statusFilter,
-        pasta: folderFilter.trim(),
-        etiqueta: tagFilter.trim(),
-        criadoEm: dateFilter
-      });
-      setPagedData(res);
+      await operacao();
+      showToast({ title: mensagemSucesso, icon: 'success' });
+      refresh();
     } catch (err) {
-      setError(err.message || 'Erro ao carregar lista de links.');
+      showAlert({ title: 'Erro', text: err.message || mensagemErro, icon: 'error' });
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
-  }, [dateFilter, folderFilter, searchQuery, statusFilter, tagFilter]);
-
-  useEffect(() => {
-    const timeoutId = setTimeout(() => buscarLinks(page), 250);
-    return () => clearTimeout(timeoutId);
-  }, [buscarLinks, page]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [dateFilter, folderFilter, searchQuery, statusFilter, tagFilter]);
+  };
 
   const alternarAtivacao = async (codigo, ativoAtual) => {
     const nomeAcao = ativoAtual ? 'desativar' : 'ativar';
@@ -63,24 +43,11 @@ export const Dashboard = ({ onSelectStats }) => {
 
     if (!res.isConfirmed) return;
 
-    setPagedData((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        itens: prev.itens.map((item) => (
-          item.codigo === codigo ? { ...item, ativo: !item.ativo } : item
-        ))
-      };
-    });
-
-    try {
-      await api.alternarLink(codigo);
-      showToast({ title: `Link ${ativoAtual ? 'desativado' : 'ativado'} com sucesso!`, icon: 'success' });
-      buscarLinks(page);
-    } catch (err) {
-      showAlert({ title: 'Erro', text: err.message || 'Falha ao alterar status.', icon: 'error' });
-      buscarLinks(page);
-    }
+    await executarAlteracao(
+      () => api.alternarLink(codigo),
+      `Link ${ativoAtual ? 'desativado' : 'ativado'} com sucesso!`,
+      'Falha ao alterar status.'
+    );
   };
 
   const atualizarExpiracao = async (codigo, expirado, expiracaoAtual) => {
@@ -123,26 +90,11 @@ export const Dashboard = ({ onSelectStats }) => {
 
     if (!isConfirmed) return;
 
-    const newExpiresAt = selectedDatetime;
-
-    setPagedData((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        itens: prev.itens.map((item) => (
-          item.codigo === codigo ? { ...item, expiraEm: newExpiresAt, ativo: true } : item
-        ))
-      };
-    });
-
-    try {
-      await api.atualizarExpiracaoLink(codigo, newExpiresAt);
-      showToast({ title: expirado ? 'Link reativado com sucesso!' : 'Validade do link atualizada!', icon: 'success' });
-      buscarLinks(page);
-    } catch (err) {
-      showAlert({ title: 'Erro', text: err.message || 'Falha ao atualizar validade.', icon: 'error' });
-      buscarLinks(page);
-    }
+    await executarAlteracao(
+      () => api.atualizarExpiracaoLink(codigo, selectedDatetime),
+      expirado ? 'Link reativado com sucesso!' : 'Validade do link atualizada!',
+      'Falha ao atualizar validade.'
+    );
   };
 
   const excluirLink = async (codigo) => {
@@ -156,24 +108,7 @@ export const Dashboard = ({ onSelectStats }) => {
 
     if (!res.isConfirmed) return;
 
-    setPagedData((prev) => {
-      if (!prev) return prev;
-      const novosItens = prev.itens.filter((item) => item.codigo !== codigo);
-      return {
-        ...prev,
-        itens: novosItens,
-        totalItens: Math.max(0, prev.totalItens - 1)
-      };
-    });
-
-    try {
-      await api.excluirLink(codigo);
-      showToast({ title: 'Link excluído com sucesso!', icon: 'success' });
-      buscarLinks(page);
-    } catch (err) {
-      showAlert({ title: 'Erro', text: err.message || 'Falha ao excluir link.', icon: 'error' });
-      buscarLinks(page);
-    }
+    await executarAlteracao(() => api.excluirLink(codigo), 'Link excluído com sucesso!', 'Falha ao excluir link.');
   };
 
   const excluirTodosLinks = async () => {
@@ -187,21 +122,7 @@ export const Dashboard = ({ onSelectStats }) => {
 
     if (!res.isConfirmed) return;
 
-    setPagedData({
-      itens: [],
-      totalItens: 0,
-      pagina: 1,
-      tamanhoPagina: 10,
-      totalPaginas: 1
-    });
-
-    try {
-      await api.excluirTodosLinks();
-      showToast({ title: 'Histórico totalmente limpo!', icon: 'success' });
-    } catch (err) {
-      showAlert({ title: 'Erro', text: err.message || 'Falha ao limpar histórico.', icon: 'error' });
-      buscarLinks(1);
-    }
+    await executarAlteracao(() => api.excluirTodosLinks(), 'Histórico totalmente limpo!', 'Falha ao limpar histórico.');
   };
 
   const copiarParaAreaTransferencia = async (url, id) => {
@@ -233,9 +154,9 @@ export const Dashboard = ({ onSelectStats }) => {
           <label for="swal-tags">Etiquetas</label>
           <input id="swal-tags" class="swal2-input" placeholder="social, lançamento" />
           <small>Separe por vírgulas. Máximo de 8 etiquetas.</small>
-          <label for="swal-custom-domain">Domínio personalizado</label>
+          <label for="swal-custom-domain">Domínio do link curto</label>
           <input id="swal-custom-domain" class="swal2-input" maxlength="253" placeholder="go.seudominio.com" />
-          <small>O domínio precisa estar autorizado no servidor e com DNS/TLS configurado.</small>
+          <small>Use um domínio seu, sem https://. O DNS e o HTTPS devem apontar para esta instalação do LinkPulse.</small>
         </div>
       `,
       didOpen: () => {
@@ -247,26 +168,33 @@ export const Dashboard = ({ onSelectStats }) => {
       confirmButtonText: 'Salvar',
       cancelButtonText: 'Cancelar',
       focusConfirm: false,
-      preConfirm: () => ({
-        pasta: document.getElementById('swal-folder').value.trim(),
-        etiquetas: document.getElementById('swal-tags').value.split(',').map((tag) => tag.trim()).filter(Boolean),
-        dominioPersonalizado: document.getElementById('swal-custom-domain').value.trim()
-      })
+      preConfirm: () => {
+        const customDomainValue = document.getElementById('swal-custom-domain').value;
+        const domainError = obterErroDominioPersonalizado(customDomainValue);
+        if (domainError) {
+          Swal.showValidationMessage(domainError);
+          return false;
+        }
+
+        return {
+          pasta: document.getElementById('swal-folder').value.trim(),
+          etiquetas: document.getElementById('swal-tags').value.split(',').map((tag) => tag.trim()).filter(Boolean),
+          dominioPersonalizado: normalizarDominioPersonalizado(customDomainValue)
+        };
+      }
     });
     if (!result.isConfirmed) return;
 
-    try {
-      await api.atualizarMetadadosLink(
+    await executarAlteracao(
+      () => api.atualizarMetadadosLink(
         item.codigo,
         result.value.pasta,
         result.value.etiquetas,
         result.value.dominioPersonalizado
-      );
-      showToast({ title: 'Organização atualizada!', icon: 'success' });
-      buscarLinks(page);
-    } catch (err) {
-      showAlert({ title: 'Erro', text: err.message || 'Falha ao organizar o link.', icon: 'error' });
-    }
+      ),
+      'Organização atualizada!',
+      'Falha ao organizar o link.'
+    );
   };
 
   const exportarCsv = async () => {
@@ -288,14 +216,6 @@ export const Dashboard = ({ onSelectStats }) => {
 
   const items = pagedData?.itens || [];
 
-  const limparFiltros = () => {
-    setSearchQuery('');
-    setStatusFilter('all');
-    setDateFilter('');
-    setFolderFilter('');
-    setTagFilter('');
-  };
-
   return (
     <div className="dashboard-page">
       <DashboardSummary
@@ -303,23 +223,16 @@ export const Dashboard = ({ onSelectStats }) => {
         totalItems={pagedData?.totalItens || 0}
         onExport={exportarCsv}
         onClear={excluirTodosLinks}
+        busy={saving || loading}
       />
 
       <Card>
         <div className="dashboard-card-header">
           <h3>Meus Links Encurtados</h3>
           <DashboardFilters
-            searchQuery={searchQuery}
-            statusFilter={statusFilter}
-            dateFilter={dateFilter}
-            folderFilter={folderFilter}
-            tagFilter={tagFilter}
-            onSearchChange={setSearchQuery}
-            onStatusChange={setStatusFilter}
-            onDateChange={setDateFilter}
-            onFolderChange={setFolderFilter}
-            onTagChange={setTagFilter}
-            onClear={limparFiltros}
+            filters={filters}
+            onChange={changeFilters}
+            onClear={clearFilters}
           />
         </div>
 
@@ -338,6 +251,7 @@ export const Dashboard = ({ onSelectStats }) => {
             copiedId={copiedId}
             page={page}
             pagination={pagedData}
+            busy={saving || loading}
             onCopy={copiarParaAreaTransferencia}
             onOpenQrCode={setQrLink}
             onSelectStats={onSelectStats}

@@ -1,0 +1,823 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="77a1fb20-aee8-4140-88d0-afad21ffb971" name="Gabri@GABRIEL 2026-09-12 20:25:43" runUser="GABRIEL\Gabri" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-09-12T20:25:43.4221234-03:00" queuing="2026-09-12T20:25:43.4221240-03:00" start="2026-09-12T20:25:39.5043078-03:00" finish="2026-09-12T20:26:04.2143229-03:00" />
+  <TestSettings name="default" id="37ab54b6-cea7-45c9-b5c7-7ab01e581e34">
+    <Deployment runDeploymentRoot="Gabri_GABRIEL_2026-09-12_20_25_43" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="664d4078-8fb6-4c2f-88f7-abf5bd1ffc19" testId="1d094a73-3b26-c236-eebc-d0783a53c1f1" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::ffff:192.168.1.1]/&quot;)" computerName="GABRIEL" duration="00:00:00.0192772" startTime="2026-09-12T20:26:00.4094703-03:00" endTime="2026-09-12T20:26:00.4298243-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="664d4078-8fb6-4c2f-88f7-abf5bd1ffc19">
+      <Output>
+        <StdOut>Redirecionamento gerado (não seguido): HTTP 302, Location=http://[::ffff:192.168.1.1]/&#xD;
+destino interno http://[::ffff:192.168.1.1]/ -&gt; HTTP 201</StdOut>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ&#xD;
+Expected: BadRequest&#xD;
+Actual:   Created</Message>
+          <StackTrace>   at LinkPulse.Tests.Integration.TestesOfensivosTests.EsperarStatus(HttpResponseMessage response, HttpStatusCode expected, String tentativa) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 308&#xD;
+   at LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(String destino) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 171&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="0e38ce68-a878-495b-91ca-c7fd5a6c5a06" testId="5e163a1c-a22b-8d36-0f22-530731d73209" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(caminho: &quot;/api/v1/links?pagina=2147483647&amp;tamanhoPagina=50&quot;)" computerName="GABRIEL" duration="00:00:00.0656190" startTime="2026-09-12T20:26:01.0260806-03:00" endTime="2026-09-12T20:26:01.0905256-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0e38ce68-a878-495b-91ca-c7fd5a6c5a06">
+      <Output>
+        <StdOut>Limite numérico: /api/v1/links?pagina=2147483647&amp;tamanhoPagina=50 -&gt; HTTP 200</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="c547eed6-116d-4743-a673-bf7fd60317b4" testId="152121c4-7aa3-9dbe-9e32-ed01b688b434" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.CsrfAusenteFalsoOuDeOutraSessao_NaoAlteraLink" computerName="GABRIEL" duration="00:00:00.0719212" startTime="2026-09-12T20:26:01.1224306-03:00" endTime="2026-09-12T20:26:01.1951696-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c547eed6-116d-4743-a673-bf7fd60317b4">
+      <Output>
+        <StdOut>CSRF ausente, forjado ou de outra sessão -&gt; HTTP 400&#xD;
+CSRF ausente, forjado ou de outra sessão -&gt; HTTP 400&#xD;
+CSRF ausente, forjado ou de outra sessão -&gt; HTTP 400</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="3178a692-b272-47ee-a65c-a613e896d468" testId="310aef07-b9e4-0bde-a826-c5a189f42e9a" testName="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Staging&quot;, caminho: &quot;/swagger/index.html&quot;, status: NotFound)" computerName="GABRIEL" duration="00:00:00.0968674" startTime="2026-09-12T20:25:43.6168586-03:00" endTime="2026-09-12T20:25:43.7147396-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3178a692-b272-47ee-a65c-a613e896d468" />
+    <UnitTestResult executionId="5794e929-c20e-4c6e-bb72-efe17daf8d5e" testId="12e94bc5-6051-4490-a97d-fd701b8c7268" testName="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Development&quot;, caminho: &quot;/swagger/index.html&quot;, status: OK)" computerName="GABRIEL" duration="00:00:00.3877824" startTime="2026-09-12T20:25:42.4148293-03:00" endTime="2026-09-12T20:25:42.7880069-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5794e929-c20e-4c6e-bb72-efe17daf8d5e" />
+    <UnitTestResult executionId="4ba0cfab-1b62-435b-9df2-21f59ad86c74" testId="fcc36d65-31eb-83d9-d8c2-e0008100aa61" testName="Fuzzing de caminhos e consultas não deve contornar bloqueios nem causar erro 5xx" computerName="GABRIEL" duration="00:00:00.1244641" startTime="2026-09-12T20:26:01.2683081-03:00" endTime="2026-09-12T20:26:01.3956364-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4ba0cfab-1b62-435b-9df2-21f59ad86c74" />
+    <UnitTestResult executionId="5734f357-8134-4dba-b736-adf3b6b64a9b" testId="836e0e6e-11ef-4b7c-6290-303acdb06ac6" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/.git/config&quot;)" computerName="GABRIEL" duration="00:00:00.0520129" startTime="2026-09-12T20:25:44.2209687-03:00" endTime="2026-09-12T20:25:44.2739610-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5734f357-8134-4dba-b736-adf3b6b64a9b" />
+    <UnitTestResult executionId="f008260a-b1ef-4011-a4a3-81dfdaef97d4" testId="484c5d55-2b8e-792b-577a-d3c2202e630b" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.SqlInjection_NaoAmpliaLeitura(payload: &quot;' OR '1'='1' --&quot;)" computerName="GABRIEL" duration="00:00:00.0395770" startTime="2026-09-12T20:26:01.2688842-03:00" endTime="2026-09-12T20:26:01.3064288-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f008260a-b1ef-4011-a4a3-81dfdaef97d4">
+      <Output>
+        <StdOut>injeção SQL em busca -&gt; HTTP 200</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="2d257df4-6d2c-4e95-b7c6-93672e582f9a" testId="c972495c-1904-ada3-549c-2a3cd434135f" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://0x7f000001/&quot;)" computerName="GABRIEL" duration="00:00:00.0076252" startTime="2026-09-12T20:26:00.4794508-03:00" endTime="2026-09-12T20:26:00.4874390-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="2d257df4-6d2c-4e95-b7c6-93672e582f9a">
+      <Output>
+        <StdOut>destino interno http://0x7f000001/ -&gt; HTTP 400</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="800d39f8-0a19-4596-9edb-e4ab5751514b" testId="0a8febf6-3b84-2e1a-2839-dd94359e0d0c" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/appsettings.json&quot;)" computerName="GABRIEL" duration="00:00:00.0532689" startTime="2026-09-12T20:25:44.3259059-03:00" endTime="2026-09-12T20:25:44.3802455-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="800d39f8-0a19-4596-9edb-e4ab5751514b" />
+    <UnitTestResult executionId="9babc1d8-892e-49c6-917a-3e4b63e1e86e" testId="cb0b29df-df0c-41d5-28b5-ac4ca3f25cf7" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/package.json&quot;)" computerName="GABRIEL" duration="00:00:00.0506301" startTime="2026-09-12T20:25:44.3807637-03:00" endTime="2026-09-12T20:25:44.4318522-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9babc1d8-892e-49c6-917a-3e4b63e1e86e" />
+    <UnitTestResult executionId="936f46a8-10c6-47ac-8c7e-7a8e1827f88a" testId="41657809-5109-7b57-3558-312e35625111" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://127.0.0.1/&quot;)" computerName="GABRIEL" duration="00:00:00.0087810" startTime="2026-09-12T20:26:00.4613759-03:00" endTime="2026-09-12T20:26:00.4706381-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="936f46a8-10c6-47ac-8c7e-7a8e1827f88a">
+      <Output>
+        <StdOut>destino interno http://127.0.0.1/ -&gt; HTTP 400</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="46f17d80-1af0-4277-a766-d39f05670c49" testId="3627b561-2d12-1f61-2dc4-f5ecf2f788ff" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.SemCredenciais_NaoAcessaDados(caminho: &quot;/api/v1/links&quot;)" computerName="GABRIEL" duration="00:00:00.0089370" startTime="2026-09-12T20:26:00.9399439-03:00" endTime="2026-09-12T20:26:00.9411311-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="46f17d80-1af0-4277-a766-d39f05670c49">
+      <Output>
+        <StdOut>identidade forjada em headers -&gt; HTTP 401</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="e6e545de-5d65-4a4e-9aea-f64b471c9e3c" testId="9cc7322a-cfc5-1782-0f9c-489027b85502" testName="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;localhost;*.example.test&quot;)" computerName="GABRIEL" duration="00:00:00.0097037" startTime="2026-09-12T20:25:43.8391747-03:00" endTime="2026-09-12T20:25:43.8479314-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e6e545de-5d65-4a4e-9aea-f64b471c9e3c" />
+    <UnitTestResult executionId="5cc7b2e6-01f7-4a34-b9bf-defb4d0956ad" testId="d5887b7f-88c7-d3a4-066a-bf5fd6ca1902" testName="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Staging&quot;, caminho: &quot;/swagger/v1/swagger.json&quot;, status: NotFound)" computerName="GABRIEL" duration="00:00:00.0762078" startTime="2026-09-12T20:25:42.7904600-03:00" endTime="2026-09-12T20:25:42.8655280-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5cc7b2e6-01f7-4a34-b9bf-defb4d0956ad" />
+    <UnitTestResult executionId="53a2c8ef-eac6-4826-9a48-e1ad0e6e84c5" testId="85dd89a2-eeb0-c510-b687-1c6567a584b1" testName="LinkPulse.Tests.SegurancaHttpTests.Respostas_ProtegemScriptsFramesEPermissoes(ambiente: &quot;Staging&quot;, caminho: &quot;/api/inexistente&quot;, status: NotFound)" computerName="GABRIEL" duration="00:00:00.1204605" startTime="2026-09-12T20:25:44.8567069-03:00" endTime="2026-09-12T20:25:44.9787310-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="53a2c8ef-eac6-4826-9a48-e1ad0e6e84c5" />
+    <UnitTestResult executionId="e9f9df2d-f321-4942-a76d-14ed0fbb8d5b" testId="c92d8aa4-a29d-436d-57c4-19171f56feb9" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/assets/index.js.map&quot;)" computerName="GABRIEL" duration="00:00:00.0625743" startTime="2026-09-12T20:25:44.1563737-03:00" endTime="2026-09-12T20:25:44.2206221-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e9f9df2d-f321-4942-a76d-14ed0fbb8d5b" />
+    <UnitTestResult executionId="d7ec01b7-5e10-46c0-8880-a812799a346a" testId="91771e41-02a8-8c81-4141-4b4b947832b2" testName="Contas diferentes não devem visualizar nem alterar links umas das outras" computerName="GABRIEL" duration="00:00:01.2634292" startTime="2026-09-12T20:26:01.8348622-03:00" endTime="2026-09-12T20:26:03.1023110-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d7ec01b7-5e10-46c0-8880-a812799a346a" />
+    <UnitTestResult executionId="38a6cc49-639d-4c1e-9d42-a5db4eb6bbec" testId="4b893a2c-d1f3-7bc9-a854-9e8e20188533" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.SqlInjection_NaoAmpliaLeitura(payload: &quot;%' OR 1=1 --&quot;)" computerName="GABRIEL" duration="00:00:00.0282622" startTime="2026-09-12T20:26:01.2368165-03:00" endTime="2026-09-12T20:26:01.2685727-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="38a6cc49-639d-4c1e-9d42-a5db4eb6bbec">
+      <Output>
+        <StdOut>injeção SQL em busca -&gt; HTTP 200</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="6aaf29c0-19ef-4239-944f-d38e4ee7a59f" testId="4737e787-6286-080c-f94c-e66c240f34e0" testName="LinkPulse.Tests.SegurancaHttpTests.Kestrel_NaoRevelaServidor" computerName="GABRIEL" duration="00:00:00.8964267" startTime="2026-09-12T20:25:45.1710744-03:00" endTime="2026-09-12T20:25:46.0709178-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6aaf29c0-19ef-4239-944f-d38e4ee7a59f" />
+    <UnitTestResult executionId="0345e442-2a11-42dc-ac41-fb9d78964b14" testId="0a5e2236-fca1-3003-3118-953894238b8d" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://169.254.169.254/latest/meta-data/&quot;)" computerName="GABRIEL" duration="00:00:00.0096012" startTime="2026-09-12T20:26:00.4512621-03:00" endTime="2026-09-12T20:26:00.4611309-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0345e442-2a11-42dc-ac41-fb9d78964b14">
+      <Output>
+        <StdOut>destino interno http://169.254.169.254/latest/meta-data/ -&gt; HTTP 400</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="29ae6ad7-4c7c-4fc5-b3c4-45d75cbe9ee8" testId="3ec543f6-afb2-d2a8-aa87-d67eb05c0b8d" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.XssRefletido_NaoProduzTagsExecutaveis(payload: &quot;%3Cimg%20src=x%20onerror=alert(1)%3E&quot;)" computerName="GABRIEL" duration="00:00:00.0122824" startTime="2026-09-12T20:26:03.4570390-03:00" endTime="2026-09-12T20:26:03.4697682-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="29ae6ad7-4c7c-4fc5-b3c4-45d75cbe9ee8">
+      <Output>
+        <StdOut>XSS refletido na página de erro -&gt; HTTP 404</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="8a304b46-acd9-4ee5-b3f6-ea5dabdbd0e3" testId="aead0601-614c-41bb-75e2-1facf312bce1" testName="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;go.example.test&quot;, status: OK)" computerName="GABRIEL" duration="00:00:00.0690038" startTime="2026-09-12T20:25:44.0856083-03:00" endTime="2026-09-12T20:25:44.1555354-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8a304b46-acd9-4ee5-b3f6-ea5dabdbd0e3" />
+    <UnitTestResult executionId="63648cca-08ce-42ce-8c40-d0afbe4022be" testId="4c14baad-f37f-c344-bc37-f125ed4c24b5" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.SqlInjection_NaoAmpliaLeitura(payload: &quot;' UNION SELECT NULL --&quot;)" computerName="GABRIEL" duration="00:00:00.0402229" startTime="2026-09-12T20:26:01.1955379-03:00" endTime="2026-09-12T20:26:01.2364592-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="63648cca-08ce-42ce-8c40-d0afbe4022be">
+      <Output>
+        <StdOut>injeção SQL em busca -&gt; HTTP 200</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="7bb8ed6c-06c9-4e88-bd4b-99d96059b853" testId="42fdf00a-8bcb-59fe-32c1-997017d92aa8" testName="Fuzzing de URL, Unicode e tipos de conteúdo não deve causar erro 5xx" computerName="GABRIEL" duration="00:00:00.4744207" startTime="2026-09-12T20:25:58.6747533-03:00" endTime="2026-09-12T20:26:00.1933480-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7bb8ed6c-06c9-4e88-bd4b-99d96059b853" />
+    <UnitTestResult executionId="0a08033c-303a-4a40-9102-d47ef7c61c1a" testId="f2e7e9fa-72b3-e2d3-a2ee-fcb6bd1d3033" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.RateLimit_NaoAceitaTrocaDeIpPorHeaderNaoConfiavel" computerName="GABRIEL" duration="00:00:00.4172185" startTime="2026-09-12T20:26:00.5147175-03:00" endTime="2026-09-12T20:26:00.9312344-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0a08033c-303a-4a40-9102-d47ef7c61c1a">
+      <Output>
+        <StdOut>tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400</StdOut>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ&#xD;
+Expected: TooManyRequests&#xD;
+Actual:   BadRequest</Message>
+          <StackTrace>   at LinkPulse.Tests.Integration.TestesOfensivosTests.EsperarStatus(HttpResponseMessage response, HttpStatusCode expected, String tentativa) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 308&#xD;
+   at LinkPulse.Tests.Integration.TestesOfensivosTests.RateLimit_NaoAceitaTrocaDeIpPorHeaderNaoConfiavel() in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 239&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="46cfc8fd-9176-462c-9187-4be123f43252" testId="31822e10-2507-58c0-5f22-6e413886c0c2" testName="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;localhost&quot;, status: OK)" computerName="GABRIEL" duration="00:00:00.0617413" startTime="2026-09-12T20:25:43.8690749-03:00" endTime="2026-09-12T20:25:43.9315922-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="46cfc8fd-9176-462c-9187-4be123f43252" />
+    <UnitTestResult executionId="c73622b8-a21f-4142-b635-7300079ec86a" testId="f5590250-467b-a09b-6020-67b92e56caa8" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/.env&quot;)" computerName="GABRIEL" duration="00:00:00.0768807" startTime="2026-09-12T20:25:44.4447466-03:00" endTime="2026-09-12T20:25:44.5150473-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c73622b8-a21f-4142-b635-7300079ec86a" />
+    <UnitTestResult executionId="6da9638f-8396-4014-82a5-61facb644e38" testId="c81d4db7-829d-2008-61d1-08a97b1a92dd" testName="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;go.example.test.evil.example&quot;, status: BadRequest)" computerName="GABRIEL" duration="00:00:00.0417980" startTime="2026-09-12T20:25:43.9737163-03:00" endTime="2026-09-12T20:25:44.0187126-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6da9638f-8396-4014-82a5-61facb644e38" />
+    <UnitTestResult executionId="81617e10-0729-4db0-9691-5bd86cd6301e" testId="8678a070-7c48-358b-228d-cee5e8202068" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/@vite/client&quot;)" computerName="GABRIEL" duration="00:00:00.1418808" startTime="2026-09-12T20:25:44.5174795-03:00" endTime="2026-09-12T20:25:44.6647102-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="81617e10-0729-4db0-9691-5bd86cd6301e" />
+    <UnitTestResult executionId="164ae940-b6c4-48c7-8666-12dcb9b4c440" testId="7fbb4f01-f432-a13d-51df-fe8edfe9850e" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.IdorEMassAssignment_NaoAssumemLinksDaVitima" computerName="GABRIEL" duration="00:00:02.0980625" startTime="2026-09-12T20:26:01.3584735-03:00" endTime="2026-09-12T20:26:03.4567767-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="164ae940-b6c4-48c7-8666-12dcb9b4c440">
+      <Output>
+        <StdOut>IDOR em analytics com identidade da vítima -&gt; HTTP 404&#xD;
+IDOR em expiração -&gt; HTTP 404&#xD;
+IDOR em metadados -&gt; HTTP 404&#xD;
+campos extras não devem transferir propriedade -&gt; HTTP 201&#xD;
+exclusão em massa limitada ao invasor de teste -&gt; HTTP 204</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="08c469f3-c5d7-4ccd-a716-45ab57abdb60" testId="c3aba00d-7c65-e8aa-90d8-fbccca4aca2b" testName="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;example.test:8080&quot;)" computerName="GABRIEL" duration="00:00:00.0041039" startTime="2026-09-12T20:25:43.8541043-03:00" endTime="2026-09-12T20:25:43.8581614-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="08c469f3-c5d7-4ccd-a716-45ab57abdb60" />
+    <UnitTestResult executionId="b8864016-0aa0-4d1e-b9cc-d1adb319c66b" testId="10259f32-f3a4-3e0f-9a7a-fe613dc16350" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(caminho: &quot;/api/v1/links?criadoEm=9999-12-31&quot;)" computerName="GABRIEL" duration="00:00:00.0678638" startTime="2026-09-12T20:26:00.9553751-03:00" endTime="2026-09-12T20:26:01.0240661-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b8864016-0aa0-4d1e-b9cc-d1adb319c66b">
+      <Output>
+        <StdOut>Limite numérico: /api/v1/links?criadoEm=9999-12-31 -&gt; HTTP 500</StdOut>
+        <ErrorInfo>
+          <Message>/api/v1/links?criadoEm=9999-12-31 causou HTTP 500.</Message>
+          <StackTrace>   at LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(String caminho) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 185&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="981f6762-0a1d-48c9-97dd-fb1702692a58" testId="7df50dd7-ca2f-53f8-0977-5c6bb3b0d6a6" testName="Troca de senha deve revogar cookies antigos da conta" computerName="GABRIEL" duration="00:00:01.1682809" startTime="2026-09-12T20:25:58.6745669-03:00" endTime="2026-09-12T20:26:00.8867213-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="981f6762-0a1d-48c9-97dd-fb1702692a58" />
+    <UnitTestResult executionId="d035c7aa-dabd-4093-a005-8d32d4b0bcf2" testId="199ff7a9-a5a1-dd35-4669-3d52bef08ab1" testName="Fuzzing de escrita não deve causar erro 5xx nem vazar detalhes internos" computerName="GABRIEL" duration="00:00:01.0678786" startTime="2026-09-12T20:26:00.1940101-03:00" endTime="2026-09-12T20:26:01.2656403-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d035c7aa-dabd-4093-a005-8d32d4b0bcf2" />
+    <UnitTestResult executionId="84aa54a9-eb5c-4602-b2c1-b05f009ad1db" testId="01d6334a-55c0-181e-11ed-4377c3a3dba3" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/@fs/C:/project/Program.cs&quot;)" computerName="GABRIEL" duration="00:00:00.0495668" startTime="2026-09-12T20:25:44.2743644-03:00" endTime="2026-09-12T20:25:44.3255260-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="84aa54a9-eb5c-4602-b2c1-b05f009ad1db" />
+    <UnitTestResult executionId="57ad23b2-e31a-4395-901d-676e75441749" testId="92485f0d-a51f-dce6-6283-363b0a83f183" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.SqlInjection_NaoAmpliaLeitura(payload: &quot;%&quot;)" computerName="GABRIEL" duration="00:00:00.0295663" startTime="2026-09-12T20:26:01.3067233-03:00" endTime="2026-09-12T20:26:01.3374469-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="57ad23b2-e31a-4395-901d-676e75441749">
+      <Output>
+        <StdOut>injeção SQL em busca -&gt; HTTP 200</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="ec86cf31-3639-40f1-b8d3-4b9d9126e95e" testId="6722e70a-cfd4-66a4-fff9-3a3a20435f62" testName="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;*&quot;)" computerName="GABRIEL" duration="00:00:00.0056502" startTime="2026-09-12T20:25:43.8490309-03:00" endTime="2026-09-12T20:25:43.8538089-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ec86cf31-3639-40f1-b8d3-4b9d9126e95e" />
+    <UnitTestResult executionId="b0cfb94f-364d-4755-964f-ecfef2e54472" testId="f7fa9b38-b7ce-82a4-1424-3735f725666d" testName="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Production&quot;, caminho: &quot;/swagger/index.html&quot;, status: NotFound)" computerName="GABRIEL" duration="00:00:00.1172451" startTime="2026-09-12T20:25:43.7155227-03:00" endTime="2026-09-12T20:25:43.8333027-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b0cfb94f-364d-4755-964f-ecfef2e54472" />
+    <UnitTestResult executionId="19039a56-ed1c-4256-8e37-6020710d32e3" testId="ccdaf4bd-a620-ea3d-f491-486ec981fcab" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.CookieAdulterado_NaoConcedeSessao" computerName="GABRIEL" duration="00:00:00.0090687" startTime="2026-09-12T20:26:03.4776948-03:00" endTime="2026-09-12T20:26:03.4871536-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="19039a56-ed1c-4256-8e37-6020710d32e3">
+      <Output>
+        <StdOut>cookie com assinatura alterada -&gt; HTTP 401</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="c1837117-f87c-4d55-8041-4979a74036ff" testId="082910c8-27c1-388d-497a-e9d15ef71d9d" testName="LinkPulse.Tests.SegurancaHttpTests.Respostas_ProtegemScriptsFramesEPermissoes(ambiente: &quot;Production&quot;, caminho: &quot;/&quot;, status: OK)" computerName="GABRIEL" duration="00:00:00.0559489" startTime="2026-09-12T20:25:44.9790995-03:00" endTime="2026-09-12T20:25:45.0358665-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c1837117-f87c-4d55-8041-4979a74036ff" />
+    <UnitTestResult executionId="dc1c966b-4c6b-4d59-9a4e-a25d348fcb88" testId="e230078a-354c-196c-221b-e4b611172823" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(caminho: &quot;/api/v1/links?criadoEm=0001-01-01&quot;)" computerName="GABRIEL" duration="00:00:00.0167865" startTime="2026-09-12T20:26:01.0910326-03:00" endTime="2026-09-12T20:26:01.1081439-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="dc1c966b-4c6b-4d59-9a4e-a25d348fcb88">
+      <Output>
+        <StdOut>Limite numérico: /api/v1/links?criadoEm=0001-01-01 -&gt; HTTP 200</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="153d3d57-20ec-41a3-b56b-273823927eb3" testId="749dd73f-a157-d51b-01b3-1e103d2336d4" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.SemCredenciais_NaoAcessaDados(caminho: &quot;/api/v1/links/export.csv&quot;)" computerName="GABRIEL" duration="00:00:00.0035025" startTime="2026-09-12T20:26:00.9463536-03:00" endTime="2026-09-12T20:26:00.9506526-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="153d3d57-20ec-41a3-b56b-273823927eb3">
+      <Output>
+        <StdOut>identidade forjada em headers -&gt; HTTP 401</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="fd73c3ab-a3fe-4241-b692-ea2af00c9abd" testId="61b253dd-e79d-91c8-ade0-a4d9d121b49e" testName="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Development&quot;, caminho: &quot;/swagger/v1/swagger.json&quot;, status: OK)" computerName="GABRIEL" duration="00:00:00.7385893" startTime="2026-09-12T20:25:42.8658468-03:00" endTime="2026-09-12T20:25:43.6124127-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fd73c3ab-a3fe-4241-b692-ea2af00c9abd" />
+    <UnitTestResult executionId="e270a15a-e85c-4ec4-bd1b-cf20039e87e9" testId="2ee69f52-1a8d-19c3-3852-240a6bb82175" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.SemCredenciais_NaoAcessaDados(caminho: &quot;/api/v1/auth/session&quot;)" computerName="GABRIEL" duration="00:00:00.0038823" startTime="2026-09-12T20:26:00.9414416-03:00" endTime="2026-09-12T20:26:00.9460439-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e270a15a-e85c-4ec4-bd1b-cf20039e87e9">
+      <Output>
+        <StdOut>identidade forjada em headers -&gt; HTTP 401</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="c1414e74-c5c3-4df7-871e-8332bb15e542" testId="53350b31-642e-eb5e-e485-5f659cdb5ff1" testName="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;https://example.test&quot;)" computerName="GABRIEL" duration="00:00:00.0060819" startTime="2026-09-12T20:25:43.8587422-03:00" endTime="2026-09-12T20:25:43.8644767-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c1414e74-c5c3-4df7-871e-8332bb15e542" />
+    <UnitTestResult executionId="01012025-e38d-42d1-9fc1-f10747d69e9f" testId="b36e0cfa-06b7-23b2-12c8-53fadeb971e7" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.SemCredenciais_NaoAcessaDados(caminho: &quot;/api/v1/links/alvo/stats&quot;)" computerName="GABRIEL" duration="00:00:00.0035767" startTime="2026-09-12T20:26:00.9531109-03:00" endTime="2026-09-12T20:26:00.9550272-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="01012025-e38d-42d1-9fc1-f10747d69e9f">
+      <Output>
+        <StdOut>identidade forjada em headers -&gt; HTTP 401</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="e2030025-5b2c-4048-8de0-ff10e75ad4c9" testId="ed9caa51-84d3-3370-1216-420b1d511643" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.XssRefletido_NaoProduzTagsExecutaveis(payload: &quot;%3Cscript%3Ealert(1)%3C%2Fscript%3E&quot;)" computerName="GABRIEL" duration="00:00:00.0069712" startTime="2026-09-12T20:26:03.4700788-03:00" endTime="2026-09-12T20:26:03.4773540-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e2030025-5b2c-4048-8de0-ff10e75ad4c9">
+      <Output>
+        <StdOut>XSS refletido na página de erro -&gt; HTTP 404</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="49ee70a7-f894-477b-9db3-d481c5ab0950" testId="bbce7d18-a8c5-be4f-2bbe-7da15c89a62f" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::ffff:127.0.0.1]/&quot;)" computerName="GABRIEL" duration="00:00:00.0163128" startTime="2026-09-12T20:26:00.3922411-03:00" endTime="2026-09-12T20:26:00.4090972-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="49ee70a7-f894-477b-9db3-d481c5ab0950">
+      <Output>
+        <StdOut>destino interno http://[::ffff:127.0.0.1]/ -&gt; HTTP 400</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="2331f5a0-9a0c-493a-94b4-6511b538b16f" testId="cbbb8b2b-dc88-e4a5-4570-ed7161df3ec9" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://2130706433/&quot;)" computerName="GABRIEL" duration="00:00:00.0072579" startTime="2026-09-12T20:26:00.4747932-03:00" endTime="2026-09-12T20:26:00.4787241-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="2331f5a0-9a0c-493a-94b4-6511b538b16f">
+      <Output>
+        <StdOut>destino interno http://2130706433/ -&gt; HTTP 400</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="16f70220-5ce2-4e41-9354-565b8062542e" testId="d58e225f-7e2a-f42f-c3b3-d4e904be7bef" testName="LinkPulse.Tests.SegurancaHttpTests.Respostas_ProtegemScriptsFramesEPermissoes(ambiente: &quot;Development&quot;, caminho: &quot;/&quot;, status: OK)" computerName="GABRIEL" duration="00:00:00.1317643" startTime="2026-09-12T20:25:45.0361710-03:00" endTime="2026-09-12T20:25:45.1702460-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="16f70220-5ce2-4e41-9354-565b8062542e" />
+    <UnitTestResult executionId="1f33efed-09fe-4877-88c9-10360afba724" testId="9bdbd317-4333-5654-ee61-6728ccc24643" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::]/&quot;)" computerName="GABRIEL" duration="00:00:01.6748827" startTime="2026-09-12T20:25:58.6746577-03:00" endTime="2026-09-12T20:26:00.3788855-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1f33efed-09fe-4877-88c9-10360afba724">
+      <Output>
+        <StdOut>Redirecionamento gerado (não seguido): HTTP 302, Location=http://[::]/&#xD;
+destino interno http://[::]/ -&gt; HTTP 201</StdOut>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ&#xD;
+Expected: BadRequest&#xD;
+Actual:   Created</Message>
+          <StackTrace>   at LinkPulse.Tests.Integration.TestesOfensivosTests.EsperarStatus(HttpResponseMessage response, HttpStatusCode expected, String tentativa) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 308&#xD;
+   at LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(String destino) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 171&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="5b6e2b33-cf88-410f-9b4a-97662890b9ed" testId="d7137e83-8ea2-516a-6e31-f17cec9ea782" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::1]/&quot;)" computerName="GABRIEL" duration="00:00:00.0197838" startTime="2026-09-12T20:26:00.4323137-03:00" endTime="2026-09-12T20:26:00.4508251-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5b6e2b33-cf88-410f-9b4a-97662890b9ed">
+      <Output>
+        <StdOut>destino interno http://[::1]/ -&gt; HTTP 400</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="38845e01-1e7b-471d-9c8c-fbeb633d3ef2" testId="e0c91f4f-3b5a-3d67-b411-baccda1b6fc6" testName="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;evil.example&quot;, status: BadRequest)" computerName="GABRIEL" duration="00:00:00.0406819" startTime="2026-09-12T20:25:43.9396644-03:00" endTime="2026-09-12T20:25:43.9734573-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="38845e01-1e7b-471d-9c8c-fbeb633d3ef2" />
+    <UnitTestResult executionId="1afcf515-833a-421b-9e99-668aca6be2eb" testId="0cfb75b3-f5a3-f06f-f4ce-5e8ad6b0ef3b" testName="Cada sessão anônima deve acessar somente os próprios links" computerName="GABRIEL" duration="00:00:00.2043760" startTime="2026-09-12T20:26:03.1028380-03:00" endTime="2026-09-12T20:26:03.3102970-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1afcf515-833a-421b-9e99-668aca6be2eb" />
+    <UnitTestResult executionId="01136e16-9105-470f-80d9-11e0b2c54375" testId="4cb25fa1-e690-9140-dbbe-a9168cb31b92" testName="Link por e-mail deve redefinir a senha uma única vez" computerName="GABRIEL" duration="00:00:00.9129245" startTime="2026-09-12T20:26:00.8872586-03:00" endTime="2026-09-12T20:26:01.8344609-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="01136e16-9105-470f-80d9-11e0b2c54375" />
+    <UnitTestResult executionId="c58cb492-0859-4ad2-b08d-8b95547bd1aa" testId="fb740124-f5df-50bd-0907-aaf8820c48da" testName="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;GO.EXAMPLE.TEST:8080&quot;, status: OK)" computerName="GABRIEL" duration="00:00:00.0645847" startTime="2026-09-12T20:25:44.0191577-03:00" endTime="2026-09-12T20:25:44.0852953-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c58cb492-0859-4ad2-b08d-8b95547bd1aa" />
+    <UnitTestResult executionId="f10f2dd0-fa81-46b8-9298-d491efea770f" testId="11795c89-d9a4-88f2-828b-113a1d693d6f" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::ffff:10.0.0.1]/&quot;)" computerName="GABRIEL" duration="00:00:00.0231536" startTime="2026-09-12T20:26:00.4877705-03:00" endTime="2026-09-12T20:26:00.5122925-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f10f2dd0-fa81-46b8-9298-d491efea770f">
+      <Output>
+        <StdOut>Redirecionamento gerado (não seguido): HTTP 302, Location=http://[::ffff:10.0.0.1]/&#xD;
+destino interno http://[::ffff:10.0.0.1]/ -&gt; HTTP 201</StdOut>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ&#xD;
+Expected: BadRequest&#xD;
+Actual:   Created</Message>
+          <StackTrace>   at LinkPulse.Tests.Integration.TestesOfensivosTests.EsperarStatus(HttpResponseMessage response, HttpStatusCode expected, String tentativa) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 308&#xD;
+   at LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(String destino) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs:line 171&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="252e8821-4b95-48f9-bad4-07f385afb2f6" testId="868790d4-4277-9079-212b-051b81dbb09c" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://127.1/&quot;)" computerName="GABRIEL" duration="00:00:00.0138901" startTime="2026-09-12T20:26:00.3918531-03:00" endTime="2026-09-12T20:26:00.3920422-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="252e8821-4b95-48f9-bad4-07f385afb2f6">
+      <Output>
+        <StdOut>destino interno http://127.1/ -&gt; HTTP 400</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="1048bd78-2bd1-4524-9fed-58ffe2c0229b" testId="610e20c7-3de3-4540-6959-9865b32fe548" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/src/App.jsx&quot;)" computerName="GABRIEL" duration="00:00:00.0769514" startTime="2026-09-12T20:25:44.7711449-03:00" endTime="2026-09-12T20:25:44.8563070-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1048bd78-2bd1-4524-9fed-58ffe2c0229b" />
+    <UnitTestResult executionId="191339e4-54a6-40c7-bc8b-0323856944ae" testId="7d800af9-db2f-5519-7e16-a21feb6cceeb" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.Cors_NaoEntregaCredenciaisParaOutraOrigem" computerName="GABRIEL" duration="00:00:00.0129775" startTime="2026-09-12T20:26:01.1086867-03:00" endTime="2026-09-12T20:26:01.1220217-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="191339e4-54a6-40c7-bc8b-0323856944ae">
+      <Output>
+        <StdOut>CORS controla leitura no navegador -&gt; HTTP 200</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="a9627df4-e7ca-4858-ae84-df69d7ebb65f" testId="a4be17c6-eaef-149c-2225-40fb5f792ca4" testName="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/vite.config.js&quot;)" computerName="GABRIEL" duration="00:00:00.0675092" startTime="2026-09-12T20:25:44.6655076-03:00" endTime="2026-09-12T20:25:44.7705395-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a9627df4-e7ca-4858-ae84-df69d7ebb65f" />
+    <UnitTestResult executionId="37ed92a2-bee6-499b-a196-7ccd66f96c01" testId="532b2f8f-ed8e-41e6-38db-e23373fcd09c" testName="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Production&quot;, caminho: &quot;/swagger/v1/swagger.json&quot;, status: NotFound)" computerName="GABRIEL" duration="00:00:00.6254270" startTime="2026-09-12T20:25:41.7951653-03:00" endTime="2026-09-12T20:25:42.3970995-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="37ed92a2-bee6-499b-a196-7ccd66f96c01" />
+    <UnitTestResult executionId="5f964966-6c8d-4415-8ee6-b0a04d860976" testId="85b43c05-32e7-6eb6-a742-0d871eed0e41" testName="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;&quot;)" computerName="GABRIEL" duration="00:00:00.0039184" startTime="2026-09-12T20:25:43.8649008-03:00" endTime="2026-09-12T20:25:43.8685434-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5f964966-6c8d-4415-8ee6-b0a04d860976" />
+    <UnitTestResult executionId="9caacc6e-c513-4a9e-9cef-1927ea68c77d" testId="a7965403-6723-48b9-162a-3e53cfe7379b" testName="LinkPulse.Tests.Integration.TestesOfensivosTests.CorpoAcimaDoLimite_EhRecusado" computerName="GABRIEL" duration="00:00:00.0198219" startTime="2026-09-12T20:26:01.3378814-03:00" endTime="2026-09-12T20:26:01.3580772-03:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9caacc6e-c513-4a9e-9cef-1927ea68c77d">
+      <Output>
+        <StdOut>corpo maior que 64 KiB -&gt; HTTP 413</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Fuzzing de caminhos e consultas não deve contornar bloqueios nem causar erro 5xx" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="fcc36d65-31eb-83d9-d8c2-e0008100aa61">
+      <Execution id="4ba0cfab-1b62-435b-9df2-21f59ad86c74" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.ApiFuzzingTests" name="CaminhosEConsultasHostis_NaoCausam5xx" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(caminho: &quot;/api/v1/links?pagina=2147483647&amp;tamanhoPagina=50&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="5e163a1c-a22b-8d36-0f22-530731d73209">
+      <Execution id="0e38ce68-a878-495b-91ca-c7fd5a6c5a06" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="LimitesNumericos_NaoProvocam500" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/.git/config&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="836e0e6e-11ef-4b7c-6290-303acdb06ac6">
+      <Execution id="5734f357-8134-4dba-b736-adf3b6b64a9b" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/.env&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="f5590250-467b-a09b-6020-67b92e56caa8">
+      <Execution id="c73622b8-a21f-4142-b635-7300079ec86a" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="Cada sessão anônima deve acessar somente os próprios links" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="0cfb75b3-f5a3-f06f-f4ce-5e8ad6b0ef3b">
+      <Execution id="1afcf515-833a-421b-9e99-668aca6be2eb" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.LinkApiIntegrationTests" name="AnonymousSessions_IsolateLinkOwnership" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.RateLimit_NaoAceitaTrocaDeIpPorHeaderNaoConfiavel" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="f2e7e9fa-72b3-e2d3-a2ee-fcb6bd1d3033">
+      <Execution id="0a08033c-303a-4a40-9102-d47ef7c61c1a" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="RateLimit_NaoAceitaTrocaDeIpPorHeaderNaoConfiavel" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.CookieAdulterado_NaoConcedeSessao" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="ccdaf4bd-a620-ea3d-f491-486ec981fcab">
+      <Execution id="19039a56-ed1c-4256-8e37-6020710d32e3" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="CookieAdulterado_NaoConcedeSessao" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.CsrfAusenteFalsoOuDeOutraSessao_NaoAlteraLink" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="152121c4-7aa3-9dbe-9e32-ed01b688b434">
+      <Execution id="c547eed6-116d-4743-a673-bf7fd60317b4" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="CsrfAusenteFalsoOuDeOutraSessao_NaoAlteraLink" />
+    </UnitTest>
+    <UnitTest name="Fuzzing de escrita não deve causar erro 5xx nem vazar detalhes internos" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="199ff7a9-a5a1-dd35-4669-3d52bef08ab1">
+      <Execution id="d035c7aa-dabd-4093-a005-8d32d4b0bcf2" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.ApiFuzzingTests" name="EscritasComJsonAleatorio_NaoCausam5xxNemVazamDetalhes" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Staging&quot;, caminho: &quot;/swagger/index.html&quot;, status: NotFound)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="310aef07-b9e4-0bde-a826-c5a189f42e9a">
+      <Execution id="3178a692-b272-47ee-a65c-a613e896d468" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Swagger_DisponivelSomenteEmDesenvolvimento" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;*&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="6722e70a-cfd4-66a4-fff9-3a3a20435f62">
+      <Execution id="ec86cf31-3639-40f1-b8d3-4b9d9126e95e" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_RecusaConfiguracaoQueDesativaFiltro" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.SqlInjection_NaoAmpliaLeitura(payload: &quot;' UNION SELECT NULL --&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="4c14baad-f37f-c344-bc37-f125ed4c24b5">
+      <Execution id="63648cca-08ce-42ce-8c40-d0afbe4022be" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="SqlInjection_NaoAmpliaLeitura" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;localhost;*.example.test&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="9cc7322a-cfc5-1782-0f9c-489027b85502">
+      <Execution id="e6e545de-5d65-4a4e-9aea-f64b471c9e3c" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_RecusaConfiguracaoQueDesativaFiltro" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/vite.config.js&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="a4be17c6-eaef-149c-2225-40fb5f792ca4">
+      <Execution id="a9627df4-e7ca-4858-ae84-df69d7ebb65f" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/@fs/C:/project/Program.cs&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="01d6334a-55c0-181e-11ed-4377c3a3dba3">
+      <Execution id="84aa54a9-eb5c-4602-b2c1-b05f009ad1db" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.SqlInjection_NaoAmpliaLeitura(payload: &quot;' OR '1'='1' --&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="484c5d55-2b8e-792b-577a-d3c2202e630b">
+      <Execution id="f008260a-b1ef-4011-a4a3-81dfdaef97d4" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="SqlInjection_NaoAmpliaLeitura" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://127.0.0.1/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="41657809-5109-7b57-3558-312e35625111">
+      <Execution id="936f46a8-10c6-47ac-8c7e-7a8e1827f88a" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/src/App.jsx&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="610e20c7-3de3-4540-6959-9865b32fe548">
+      <Execution id="1048bd78-2bd1-4524-9fed-58ffe2c0229b" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Respostas_ProtegemScriptsFramesEPermissoes(ambiente: &quot;Development&quot;, caminho: &quot;/&quot;, status: OK)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="d58e225f-7e2a-f42f-c3b3-d4e904be7bef">
+      <Execution id="16f70220-5ce2-4e41-9354-565b8062542e" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Respostas_ProtegemScriptsFramesEPermissoes" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="85b43c05-32e7-6eb6-a742-0d871eed0e41">
+      <Execution id="5f964966-6c8d-4415-8ee6-b0a04d860976" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_RecusaConfiguracaoQueDesativaFiltro" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;https://example.test&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="53350b31-642e-eb5e-e485-5f659cdb5ff1">
+      <Execution id="c1414e74-c5c3-4df7-871e-8332bb15e542" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_RecusaConfiguracaoQueDesativaFiltro" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Staging&quot;, caminho: &quot;/swagger/v1/swagger.json&quot;, status: NotFound)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="d5887b7f-88c7-d3a4-066a-bf5fd6ca1902">
+      <Execution id="5cc7b2e6-01f7-4a34-b9bf-defb4d0956ad" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Swagger_DisponivelSomenteEmDesenvolvimento" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/assets/index.js.map&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="c92d8aa4-a29d-436d-57c4-19171f56feb9">
+      <Execution id="e9f9df2d-f321-4942-a76d-14ed0fbb8d5b" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::]/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="9bdbd317-4333-5654-ee61-6728ccc24643">
+      <Execution id="1f33efed-09fe-4877-88c9-10360afba724" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::ffff:10.0.0.1]/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="11795c89-d9a4-88f2-828b-113a1d693d6f">
+      <Execution id="f10f2dd0-fa81-46b8-9298-d491efea770f" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/package.json&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="cb0b29df-df0c-41d5-28b5-ac4ca3f25cf7">
+      <Execution id="9babc1d8-892e-49c6-917a-3e4b63e1e86e" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.XssRefletido_NaoProduzTagsExecutaveis(payload: &quot;%3Cscript%3Ealert(1)%3C%2Fscript%3E&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="ed9caa51-84d3-3370-1216-420b1d511643">
+      <Execution id="e2030025-5b2c-4048-8de0-ff10e75ad4c9" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="XssRefletido_NaoProduzTagsExecutaveis" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.XssRefletido_NaoProduzTagsExecutaveis(payload: &quot;%3Cimg%20src=x%20onerror=alert(1)%3E&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="3ec543f6-afb2-d2a8-aa87-d67eb05c0b8d">
+      <Execution id="29ae6ad7-4c7c-4fc5-b3c4-45d75cbe9ee8" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="XssRefletido_NaoProduzTagsExecutaveis" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;go.example.test.evil.example&quot;, status: BadRequest)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="c81d4db7-829d-2008-61d1-08a97b1a92dd">
+      <Execution id="6da9638f-8396-4014-82a5-61facb644e38" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_ExigeNomeExplicitamentePermitido" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;evil.example&quot;, status: BadRequest)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="e0c91f4f-3b5a-3d67-b411-baccda1b6fc6">
+      <Execution id="38845e01-1e7b-471d-9c8c-fbeb633d3ef2" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_ExigeNomeExplicitamentePermitido" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Kestrel_NaoRevelaServidor" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="4737e787-6286-080c-f94c-e66c240f34e0">
+      <Execution id="6aaf29c0-19ef-4239-944f-d38e4ee7a59f" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Kestrel_NaoRevelaServidor" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Respostas_ProtegemScriptsFramesEPermissoes(ambiente: &quot;Staging&quot;, caminho: &quot;/api/inexistente&quot;, status: NotFound)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="85dd89a2-eeb0-c510-b687-1c6567a584b1">
+      <Execution id="53a2c8ef-eac6-4826-9a48-e1ad0e6e84c5" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Respostas_ProtegemScriptsFramesEPermissoes" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_RecusaConfiguracaoQueDesativaFiltro(hosts: &quot;example.test:8080&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="c3aba00d-7c65-e8aa-90d8-fbccca4aca2b">
+      <Execution id="08c469f3-c5d7-4ccd-a716-45ab57abdb60" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_RecusaConfiguracaoQueDesativaFiltro" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.SemCredenciais_NaoAcessaDados(caminho: &quot;/api/v1/links&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="3627b561-2d12-1f61-2dc4-f5ecf2f788ff">
+      <Execution id="46f17d80-1af0-4277-a766-d39f05670c49" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="SemCredenciais_NaoAcessaDados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/@vite/client&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="8678a070-7c48-358b-228d-cee5e8202068">
+      <Execution id="81617e10-0729-4db0-9691-5bd86cd6301e" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://0x7f000001/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="c972495c-1904-ada3-549c-2a3cd434135f">
+      <Execution id="2d257df4-6d2c-4e95-b7c6-93672e582f9a" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Respostas_ProtegemScriptsFramesEPermissoes(ambiente: &quot;Production&quot;, caminho: &quot;/&quot;, status: OK)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="082910c8-27c1-388d-497a-e9d15ef71d9d">
+      <Execution id="c1837117-f87c-4d55-8041-4979a74036ff" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Respostas_ProtegemScriptsFramesEPermissoes" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Production&quot;, caminho: &quot;/swagger/v1/swagger.json&quot;, status: NotFound)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="532b2f8f-ed8e-41e6-38db-e23373fcd09c">
+      <Execution id="37ed92a2-bee6-499b-a196-7ccd66f96c01" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Swagger_DisponivelSomenteEmDesenvolvimento" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.CorpoAcimaDoLimite_EhRecusado" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="a7965403-6723-48b9-162a-3e53cfe7379b">
+      <Execution id="9caacc6e-c513-4a9e-9cef-1927ea68c77d" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="CorpoAcimaDoLimite_EhRecusado" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.SqlInjection_NaoAmpliaLeitura(payload: &quot;%' OR 1=1 --&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="4b893a2c-d1f3-7bc9-a854-9e8e20188533">
+      <Execution id="38a6cc49-639d-4c1e-9d42-a5db4eb6bbec" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="SqlInjection_NaoAmpliaLeitura" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Production&quot;, caminho: &quot;/swagger/index.html&quot;, status: NotFound)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="f7fa9b38-b7ce-82a4-1424-3735f725666d">
+      <Execution id="b0cfb94f-364d-4755-964f-ecfef2e54472" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Swagger_DisponivelSomenteEmDesenvolvimento" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::ffff:192.168.1.1]/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="1d094a73-3b26-c236-eebc-d0783a53c1f1">
+      <Execution id="664d4078-8fb6-4c2f-88f7-abf5bd1ffc19" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Publicacao_NaoEntregaFontesOuSegredos(caminho: &quot;/appsettings.json&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="0a8febf6-3b84-2e1a-2839-dd94359e0d0c">
+      <Execution id="800d39f8-0a19-4596-9edb-e4ab5751514b" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Publicacao_NaoEntregaFontesOuSegredos" />
+    </UnitTest>
+    <UnitTest name="Fuzzing de URL, Unicode e tipos de conteúdo não deve causar erro 5xx" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="42fdf00a-8bcb-59fe-32c1-997017d92aa8">
+      <Execution id="7bb8ed6c-06c9-4e88-bd4b-99d96059b853" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.ApiFuzzingTests" name="EntradasEstruturadasHostis_NaoCausam5xx" />
+    </UnitTest>
+    <UnitTest name="Contas diferentes não devem visualizar nem alterar links umas das outras" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="91771e41-02a8-8c81-4141-4b4b947832b2">
+      <Execution id="d7ec01b7-5e10-46c0-8880-a812799a346a" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.LinkApiIntegrationTests" name="Accounts_IsolateLinkOwnership" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.SemCredenciais_NaoAcessaDados(caminho: &quot;/api/v1/links/export.csv&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="749dd73f-a157-d51b-01b3-1e103d2336d4">
+      <Execution id="153d3d57-20ec-41a3-b56b-273823927eb3" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="SemCredenciais_NaoAcessaDados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::1]/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="d7137e83-8ea2-516a-6e31-f17cec9ea782">
+      <Execution id="5b6e2b33-cf88-410f-9b4a-97662890b9ed" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://127.1/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="868790d4-4277-9079-212b-051b81dbb09c">
+      <Execution id="252e8821-4b95-48f9-bad4-07f385afb2f6" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="Link por e-mail deve redefinir a senha uma única vez" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="4cb25fa1-e690-9140-dbbe-a9168cb31b92">
+      <Execution id="01136e16-9105-470f-80d9-11e0b2c54375" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.LinkApiIntegrationTests" name="PasswordResetEmail_ResetsPasswordOnlyOnce" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.SemCredenciais_NaoAcessaDados(caminho: &quot;/api/v1/auth/session&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="2ee69f52-1a8d-19c3-3852-240a6bb82175">
+      <Execution id="e270a15a-e85c-4ec4-bd1b-cf20039e87e9" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="SemCredenciais_NaoAcessaDados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;GO.EXAMPLE.TEST:8080&quot;, status: OK)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="fb740124-f5df-50bd-0907-aaf8820c48da">
+      <Execution id="c58cb492-0859-4ad2-b08d-8b95547bd1aa" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_ExigeNomeExplicitamentePermitido" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(caminho: &quot;/api/v1/links?criadoEm=9999-12-31&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="10259f32-f3a4-3e0f-9a7a-fe613dc16350">
+      <Execution id="b8864016-0aa0-4d1e-b9cc-d1adb319c66b" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="LimitesNumericos_NaoProvocam500" />
+    </UnitTest>
+    <UnitTest name="Troca de senha deve revogar cookies antigos da conta" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="7df50dd7-ca2f-53f8-0977-5c6bb3b0d6a6">
+      <Execution id="981f6762-0a1d-48c9-97dd-fb1702692a58" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.LinkApiIntegrationTests" name="ChangePassword_RevokesOtherSessions" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://2130706433/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="cbbb8b2b-dc88-e4a5-4570-ed7161df3ec9">
+      <Execution id="2331f5a0-9a0c-493a-94b4-6511b538b16f" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.IdorEMassAssignment_NaoAssumemLinksDaVitima" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="7fbb4f01-f432-a13d-51df-fe8edfe9850e">
+      <Execution id="164ae940-b6c4-48c7-8666-12dcb9b4c440" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="IdorEMassAssignment_NaoAssumemLinksDaVitima" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;localhost&quot;, status: OK)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="31822e10-2507-58c0-5f22-6e413886c0c2">
+      <Execution id="46cfc8fd-9176-462c-9187-4be123f43252" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_ExigeNomeExplicitamentePermitido" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.SemCredenciais_NaoAcessaDados(caminho: &quot;/api/v1/links/alvo/stats&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="b36e0cfa-06b7-23b2-12c8-53fadeb971e7">
+      <Execution id="01012025-e38d-42d1-9fc1-f10747d69e9f" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="SemCredenciais_NaoAcessaDados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Host_ExigeNomeExplicitamentePermitido(host: &quot;go.example.test&quot;, status: OK)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="aead0601-614c-41bb-75e2-1facf312bce1">
+      <Execution id="8a304b46-acd9-4ee5-b3f6-ea5dabdbd0e3" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Host_ExigeNomeExplicitamentePermitido" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Development&quot;, caminho: &quot;/swagger/index.html&quot;, status: OK)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="12e94bc5-6051-4490-a97d-fd701b8c7268">
+      <Execution id="5794e929-c20e-4c6e-bb72-efe17daf8d5e" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Swagger_DisponivelSomenteEmDesenvolvimento" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.SegurancaHttpTests.Swagger_DisponivelSomenteEmDesenvolvimento(ambiente: &quot;Development&quot;, caminho: &quot;/swagger/v1/swagger.json&quot;, status: OK)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="61b253dd-e79d-91c8-ade0-a4d9d121b49e">
+      <Execution id="fd73c3ab-a3fe-4241-b692-ea2af00c9abd" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.SegurancaHttpTests" name="Swagger_DisponivelSomenteEmDesenvolvimento" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(caminho: &quot;/api/v1/links?criadoEm=0001-01-01&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="e230078a-354c-196c-221b-e4b611172823">
+      <Execution id="dc1c966b-4c6b-4d59-9a4e-a25d348fcb88" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="LimitesNumericos_NaoProvocam500" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://[::ffff:127.0.0.1]/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="bbce7d18-a8c5-be4f-2bbe-7da15c89a62f">
+      <Execution id="49ee70a7-f894-477b-9db3-d481c5ab0950" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: &quot;http://169.254.169.254/latest/meta-data/&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="0a5e2236-fca1-3003-3118-953894238b8d">
+      <Execution id="0345e442-2a11-42dc-ac41-fb9d78964b14" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="DestinosInternosDisfarcados_DevemSerRejeitados" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.SqlInjection_NaoAmpliaLeitura(payload: &quot;%&quot;)" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="92485f0d-a51f-dce6-6283-363b0a83f183">
+      <Execution id="57ad23b2-e31a-4395-901d-676e75441749" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="SqlInjection_NaoAmpliaLeitura" />
+    </UnitTest>
+    <UnitTest name="LinkPulse.Tests.Integration.TestesOfensivosTests.Cors_NaoEntregaCredenciaisParaOutraOrigem" storage="c:\users\gabri\source\repos\linkpulse\linkpulse.tests\bin\release\net10.0\linkpulse.tests.dll" id="7d800af9-db2f-5519-7e16-a21feb6cceeb">
+      <Execution id="191339e4-54a6-40c7-bc8b-0323856944ae" />
+      <TestMethod codeBase="C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\bin\Release\net10.0\LinkPulse.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="LinkPulse.Tests.Integration.TestesOfensivosTests" name="Cors_NaoEntregaCredenciaisParaOutraOrigem" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="1d094a73-3b26-c236-eebc-d0783a53c1f1" executionId="664d4078-8fb6-4c2f-88f7-abf5bd1ffc19" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5e163a1c-a22b-8d36-0f22-530731d73209" executionId="0e38ce68-a878-495b-91ca-c7fd5a6c5a06" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="152121c4-7aa3-9dbe-9e32-ed01b688b434" executionId="c547eed6-116d-4743-a673-bf7fd60317b4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="310aef07-b9e4-0bde-a826-c5a189f42e9a" executionId="3178a692-b272-47ee-a65c-a613e896d468" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="12e94bc5-6051-4490-a97d-fd701b8c7268" executionId="5794e929-c20e-4c6e-bb72-efe17daf8d5e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fcc36d65-31eb-83d9-d8c2-e0008100aa61" executionId="4ba0cfab-1b62-435b-9df2-21f59ad86c74" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="836e0e6e-11ef-4b7c-6290-303acdb06ac6" executionId="5734f357-8134-4dba-b736-adf3b6b64a9b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="484c5d55-2b8e-792b-577a-d3c2202e630b" executionId="f008260a-b1ef-4011-a4a3-81dfdaef97d4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c972495c-1904-ada3-549c-2a3cd434135f" executionId="2d257df4-6d2c-4e95-b7c6-93672e582f9a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0a8febf6-3b84-2e1a-2839-dd94359e0d0c" executionId="800d39f8-0a19-4596-9edb-e4ab5751514b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cb0b29df-df0c-41d5-28b5-ac4ca3f25cf7" executionId="9babc1d8-892e-49c6-917a-3e4b63e1e86e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="41657809-5109-7b57-3558-312e35625111" executionId="936f46a8-10c6-47ac-8c7e-7a8e1827f88a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3627b561-2d12-1f61-2dc4-f5ecf2f788ff" executionId="46f17d80-1af0-4277-a766-d39f05670c49" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9cc7322a-cfc5-1782-0f9c-489027b85502" executionId="e6e545de-5d65-4a4e-9aea-f64b471c9e3c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d5887b7f-88c7-d3a4-066a-bf5fd6ca1902" executionId="5cc7b2e6-01f7-4a34-b9bf-defb4d0956ad" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="85dd89a2-eeb0-c510-b687-1c6567a584b1" executionId="53a2c8ef-eac6-4826-9a48-e1ad0e6e84c5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c92d8aa4-a29d-436d-57c4-19171f56feb9" executionId="e9f9df2d-f321-4942-a76d-14ed0fbb8d5b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="91771e41-02a8-8c81-4141-4b4b947832b2" executionId="d7ec01b7-5e10-46c0-8880-a812799a346a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4b893a2c-d1f3-7bc9-a854-9e8e20188533" executionId="38a6cc49-639d-4c1e-9d42-a5db4eb6bbec" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4737e787-6286-080c-f94c-e66c240f34e0" executionId="6aaf29c0-19ef-4239-944f-d38e4ee7a59f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0a5e2236-fca1-3003-3118-953894238b8d" executionId="0345e442-2a11-42dc-ac41-fb9d78964b14" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3ec543f6-afb2-d2a8-aa87-d67eb05c0b8d" executionId="29ae6ad7-4c7c-4fc5-b3c4-45d75cbe9ee8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="aead0601-614c-41bb-75e2-1facf312bce1" executionId="8a304b46-acd9-4ee5-b3f6-ea5dabdbd0e3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4c14baad-f37f-c344-bc37-f125ed4c24b5" executionId="63648cca-08ce-42ce-8c40-d0afbe4022be" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="42fdf00a-8bcb-59fe-32c1-997017d92aa8" executionId="7bb8ed6c-06c9-4e88-bd4b-99d96059b853" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f2e7e9fa-72b3-e2d3-a2ee-fcb6bd1d3033" executionId="0a08033c-303a-4a40-9102-d47ef7c61c1a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="31822e10-2507-58c0-5f22-6e413886c0c2" executionId="46cfc8fd-9176-462c-9187-4be123f43252" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f5590250-467b-a09b-6020-67b92e56caa8" executionId="c73622b8-a21f-4142-b635-7300079ec86a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c81d4db7-829d-2008-61d1-08a97b1a92dd" executionId="6da9638f-8396-4014-82a5-61facb644e38" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="8678a070-7c48-358b-228d-cee5e8202068" executionId="81617e10-0729-4db0-9691-5bd86cd6301e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7fbb4f01-f432-a13d-51df-fe8edfe9850e" executionId="164ae940-b6c4-48c7-8666-12dcb9b4c440" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c3aba00d-7c65-e8aa-90d8-fbccca4aca2b" executionId="08c469f3-c5d7-4ccd-a716-45ab57abdb60" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="10259f32-f3a4-3e0f-9a7a-fe613dc16350" executionId="b8864016-0aa0-4d1e-b9cc-d1adb319c66b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7df50dd7-ca2f-53f8-0977-5c6bb3b0d6a6" executionId="981f6762-0a1d-48c9-97dd-fb1702692a58" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="199ff7a9-a5a1-dd35-4669-3d52bef08ab1" executionId="d035c7aa-dabd-4093-a005-8d32d4b0bcf2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="01d6334a-55c0-181e-11ed-4377c3a3dba3" executionId="84aa54a9-eb5c-4602-b2c1-b05f009ad1db" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="92485f0d-a51f-dce6-6283-363b0a83f183" executionId="57ad23b2-e31a-4395-901d-676e75441749" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6722e70a-cfd4-66a4-fff9-3a3a20435f62" executionId="ec86cf31-3639-40f1-b8d3-4b9d9126e95e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f7fa9b38-b7ce-82a4-1424-3735f725666d" executionId="b0cfb94f-364d-4755-964f-ecfef2e54472" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ccdaf4bd-a620-ea3d-f491-486ec981fcab" executionId="19039a56-ed1c-4256-8e37-6020710d32e3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="082910c8-27c1-388d-497a-e9d15ef71d9d" executionId="c1837117-f87c-4d55-8041-4979a74036ff" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e230078a-354c-196c-221b-e4b611172823" executionId="dc1c966b-4c6b-4d59-9a4e-a25d348fcb88" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="749dd73f-a157-d51b-01b3-1e103d2336d4" executionId="153d3d57-20ec-41a3-b56b-273823927eb3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="61b253dd-e79d-91c8-ade0-a4d9d121b49e" executionId="fd73c3ab-a3fe-4241-b692-ea2af00c9abd" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="2ee69f52-1a8d-19c3-3852-240a6bb82175" executionId="e270a15a-e85c-4ec4-bd1b-cf20039e87e9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="53350b31-642e-eb5e-e485-5f659cdb5ff1" executionId="c1414e74-c5c3-4df7-871e-8332bb15e542" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b36e0cfa-06b7-23b2-12c8-53fadeb971e7" executionId="01012025-e38d-42d1-9fc1-f10747d69e9f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ed9caa51-84d3-3370-1216-420b1d511643" executionId="e2030025-5b2c-4048-8de0-ff10e75ad4c9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="bbce7d18-a8c5-be4f-2bbe-7da15c89a62f" executionId="49ee70a7-f894-477b-9db3-d481c5ab0950" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cbbb8b2b-dc88-e4a5-4570-ed7161df3ec9" executionId="2331f5a0-9a0c-493a-94b4-6511b538b16f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d58e225f-7e2a-f42f-c3b3-d4e904be7bef" executionId="16f70220-5ce2-4e41-9354-565b8062542e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9bdbd317-4333-5654-ee61-6728ccc24643" executionId="1f33efed-09fe-4877-88c9-10360afba724" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d7137e83-8ea2-516a-6e31-f17cec9ea782" executionId="5b6e2b33-cf88-410f-9b4a-97662890b9ed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e0c91f4f-3b5a-3d67-b411-baccda1b6fc6" executionId="38845e01-1e7b-471d-9c8c-fbeb633d3ef2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0cfb75b3-f5a3-f06f-f4ce-5e8ad6b0ef3b" executionId="1afcf515-833a-421b-9e99-668aca6be2eb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4cb25fa1-e690-9140-dbbe-a9168cb31b92" executionId="01136e16-9105-470f-80d9-11e0b2c54375" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fb740124-f5df-50bd-0907-aaf8820c48da" executionId="c58cb492-0859-4ad2-b08d-8b95547bd1aa" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="11795c89-d9a4-88f2-828b-113a1d693d6f" executionId="f10f2dd0-fa81-46b8-9298-d491efea770f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="868790d4-4277-9079-212b-051b81dbb09c" executionId="252e8821-4b95-48f9-bad4-07f385afb2f6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="610e20c7-3de3-4540-6959-9865b32fe548" executionId="1048bd78-2bd1-4524-9fed-58ffe2c0229b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7d800af9-db2f-5519-7e16-a21feb6cceeb" executionId="191339e4-54a6-40c7-bc8b-0323856944ae" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a4be17c6-eaef-149c-2225-40fb5f792ca4" executionId="a9627df4-e7ca-4858-ae84-df69d7ebb65f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="532b2f8f-ed8e-41e6-38db-e23373fcd09c" executionId="37ed92a2-bee6-499b-a196-7ccd66f96c01" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="85b43c05-32e7-6eb6-a742-0d871eed0e41" executionId="5f964966-6c8d-4415-8ee6-b0a04d860976" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a7965403-6723-48b9-162a-3e53cfe7379b" executionId="9caacc6e-c513-4a9e-9cef-1927ea68c77d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Resultados que não estão em uma lista" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="Todos os resultados carregados" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="65" executed="65" passed="60" failed="5" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.0.0+e341b939fe (64-bit .NET 10.0.10)&#xD;
+[xUnit.net 00:00:01.34]   Discovering: LinkPulse.Tests&#xD;
+[xUnit.net 00:00:01.50]   Discovered:  LinkPulse.Tests&#xD;
+[xUnit.net 00:00:01.57]   Starting:    LinkPulse.Tests&#xD;
+[testcontainers.org 00:00:00.45] Connected to Docker:&#xD;
+  Host: npipe://./pipe/docker_engine&#xD;
+  Server Version: 29.5.3&#xD;
+  Kernel Version: 6.18.33.1-microsoft-standard-WSL2&#xD;
+  API Version: 1.54&#xD;
+  Operating System: Docker Desktop&#xD;
+  Total Memory: 7.59 GB&#xD;
+  Labels: &#xD;
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli&#xD;
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]&#xD;
+      Request starting HTTP/1.1 GET http://localhost/swagger/index.html - - -&#xD;
+info: Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware[9]&#xD;
+      Request and Response:&#xD;
+      Method: GET&#xD;
+      PathBase: &#xD;
+      Path: /swagger/index.html&#xD;
+      StatusCode: 200&#xD;
+      Duration: 189,814&#xD;
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]&#xD;
+      Request finished HTTP/1.1 GET http://localhost/swagger/index.html - 200 - text/html;charset=utf-8 234.9934ms&#xD;
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]&#xD;
+      Request starting HTTP/1.1 GET http://localhost/swagger/v1/swagger.json - - -&#xD;
+[testcontainers.org 00:00:01.30] Docker container 845a30ef0254 created&#xD;
+[testcontainers.org 00:00:01.58] Start Docker container 845a30ef0254&#xD;
+info: Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware[9]&#xD;
+      Request and Response:&#xD;
+      Method: GET&#xD;
+      PathBase: &#xD;
+      Path: /swagger/v1/swagger.json&#xD;
+      StatusCode: 200&#xD;
+      Duration: 620,1068&#xD;
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]&#xD;
+      Request finished HTTP/1.1 GET http://localhost/swagger/v1/swagger.json - 200 - application/json;charset=utf-8 629.6981ms&#xD;
+[testcontainers.org 00:00:02.14] Wait for Docker container 845a30ef0254 to complete readiness checks&#xD;
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]&#xD;
+      Request starting HTTP/1.1 GET http://localhost/ - - -&#xD;
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]&#xD;
+      Executing endpoint 'HTTP: GET /'&#xD;
+info: Microsoft.AspNetCore.Http.Result.ContentResult[2]&#xD;
+      Write content with HTTP Response ContentType of text/html&#xD;
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]&#xD;
+      Executed endpoint 'HTTP: GET /'&#xD;
+info: Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware[9]&#xD;
+      Request and Response:&#xD;
+      Method: GET&#xD;
+      PathBase: &#xD;
+      Path: /&#xD;
+      StatusCode: 200&#xD;
+      Duration: 20,876&#xD;
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]&#xD;
+      Request finished HTTP/1.1 GET http://localhost/ - 200 35 text/html 33.5315ms&#xD;
+[testcontainers.org 00:00:03.34] Docker container 845a30ef0254 ready&#xD;
+[testcontainers.org 00:00:04.50] Docker container e337246336e6 created&#xD;
+[testcontainers.org 00:00:04.51] Docker container 570a1451417c created&#xD;
+[testcontainers.org 00:00:04.59] Docker container 5e23374480d4 created&#xD;
+[testcontainers.org 00:00:04.60] Start Docker container 570a1451417c&#xD;
+[testcontainers.org 00:00:04.68] Start Docker container 5e23374480d4&#xD;
+[testcontainers.org 00:00:04.76] Start Docker container e337246336e6&#xD;
+[testcontainers.org 00:00:06.78] Wait for Docker container 5e23374480d4 to complete readiness checks&#xD;
+[testcontainers.org 00:00:06.79] Wait for Docker container e337246336e6 to complete readiness checks&#xD;
+[testcontainers.org 00:00:06.90] Wait for Docker container 570a1451417c to complete readiness checks&#xD;
+[testcontainers.org 00:00:06.92] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 5e23374480d4&#xD;
+[testcontainers.org 00:00:06.92] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container e337246336e6&#xD;
+[testcontainers.org 00:00:06.97] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 570a1451417c&#xD;
+[testcontainers.org 00:00:08.82] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 5e23374480d4&#xD;
+[testcontainers.org 00:00:08.82] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 570a1451417c&#xD;
+[testcontainers.org 00:00:08.95] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container e337246336e6&#xD;
+[testcontainers.org 00:00:10.27] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 570a1451417c&#xD;
+[testcontainers.org 00:00:10.51] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container e337246336e6&#xD;
+[testcontainers.org 00:00:10.51] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 5e23374480d4&#xD;
+[testcontainers.org 00:00:11.75] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 570a1451417c&#xD;
+[testcontainers.org 00:00:12.04] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 5e23374480d4&#xD;
+[testcontainers.org 00:00:12.07] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container e337246336e6&#xD;
+[testcontainers.org 00:00:13.04] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 570a1451417c&#xD;
+[testcontainers.org 00:00:13.40] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 5e23374480d4&#xD;
+[testcontainers.org 00:00:13.43] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container e337246336e6&#xD;
+[testcontainers.org 00:00:13.63] Docker container 5e23374480d4 ready&#xD;
+[testcontainers.org 00:00:14.30] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container 570a1451417c&#xD;
+[testcontainers.org 00:00:14.42] Docker container 570a1451417c ready&#xD;
+[testcontainers.org 00:00:14.63] Execute "pg_isready --host localhost --dbname linkpulse_testes --username postgres" at Docker container e337246336e6&#xD;
+[testcontainers.org 00:00:14.77] Docker container e337246336e6 ready&#xD;
+warn: Microsoft.AspNetCore.StaticFiles.StaticFileMiddleware[16]&#xD;
+      The WebRootPath was not found: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\wwwroot. Static files may be unavailable.&#xD;
+warn: Microsoft.AspNetCore.StaticFiles.StaticFileMiddleware[16]&#xD;
+      The WebRootPath was not found: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\wwwroot. Static files may be unavailable.&#xD;
+warn: Microsoft.AspNetCore.StaticFiles.StaticFileMiddleware[16]&#xD;
+      The WebRootPath was not found: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\wwwroot. Static files may be unavailable.&#xD;
+warn: Microsoft.AspNetCore.StaticFiles.StaticFileMiddleware[16]&#xD;
+      The WebRootPath was not found: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\wwwroot. Static files may be unavailable.&#xD;
+warn: Microsoft.AspNetCore.StaticFiles.StaticFileMiddleware[16]&#xD;
+      The WebRootPath was not found: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\wwwroot. Static files may be unavailable.&#xD;
+warn: Microsoft.AspNetCore.StaticFiles.StaticFileMiddleware[16]&#xD;
+      The WebRootPath was not found: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\wwwroot. Static files may be unavailable.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application started. Press Ctrl+C to shut down.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Hosting environment: Testing&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Content root path: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application started. Press Ctrl+C to shut down.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Hosting environment: Testing&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Content root path: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application started. Press Ctrl+C to shut down.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Hosting environment: Testing&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Content root path: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server&#xD;
+[xUnit.net 00:00:20.25]       Assert.Equal() Failure: Values differ&#xD;
+[xUnit.net 00:00:20.25]       Expected: BadRequest&#xD;
+[xUnit.net 00:00:20.25]       Actual:   Created&#xD;
+[xUnit.net 00:00:20.25]       Stack Trace:&#xD;
+[xUnit.net 00:00:20.25]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(308,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.EsperarStatus(HttpResponseMessage response, HttpStatusCode expected, String tentativa)&#xD;
+[xUnit.net 00:00:20.25]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(171,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(String destino)&#xD;
+[xUnit.net 00:00:20.25]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:20.25]       Output:&#xD;
+[xUnit.net 00:00:20.25]         Redirecionamento gerado (não seguido): HTTP 302, Location=http://[::]/&#xD;
+[xUnit.net 00:00:20.25]         destino interno http://[::]/ -&gt; HTTP 201&#xD;
+[xUnit.net 00:00:20.29]       Assert.Equal() Failure: Values differ&#xD;
+[xUnit.net 00:00:20.29]       Expected: BadRequest&#xD;
+[xUnit.net 00:00:20.29]       Actual:   Created&#xD;
+[xUnit.net 00:00:20.29]       Stack Trace:&#xD;
+[xUnit.net 00:00:20.29]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(308,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.EsperarStatus(HttpResponseMessage response, HttpStatusCode expected, String tentativa)&#xD;
+[xUnit.net 00:00:20.29]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(171,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(String destino)&#xD;
+[xUnit.net 00:00:20.29]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:20.29]       Output:&#xD;
+[xUnit.net 00:00:20.29]         Redirecionamento gerado (não seguido): HTTP 302, Location=http://[::ffff:192.168.1.1]/&#xD;
+[xUnit.net 00:00:20.29]         destino interno http://[::ffff:192.168.1.1]/ -&gt; HTTP 201&#xD;
+[xUnit.net 00:00:20.37]       Assert.Equal() Failure: Values differ&#xD;
+[xUnit.net 00:00:20.37]       Expected: BadRequest&#xD;
+[xUnit.net 00:00:20.37]       Actual:   Created&#xD;
+[xUnit.net 00:00:20.37]       Stack Trace:&#xD;
+[xUnit.net 00:00:20.37]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(308,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.EsperarStatus(HttpResponseMessage response, HttpStatusCode expected, String tentativa)&#xD;
+[xUnit.net 00:00:20.37]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(171,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(String destino)&#xD;
+[xUnit.net 00:00:20.37]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:20.38]       Output:&#xD;
+[xUnit.net 00:00:20.38]         Redirecionamento gerado (não seguido): HTTP 302, Location=http://[::ffff:10.0.0.1]/&#xD;
+[xUnit.net 00:00:20.38]         destino interno http://[::ffff:10.0.0.1]/ -&gt; HTTP 201&#xD;
+warn: Microsoft.AspNetCore.StaticFiles.StaticFileMiddleware[16]&#xD;
+      The WebRootPath was not found: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\wwwroot. Static files may be unavailable.&#xD;
+warn: Microsoft.AspNetCore.StaticFiles.StaticFileMiddleware[16]&#xD;
+      The WebRootPath was not found: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\wwwroot. Static files may be unavailable.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application started. Press Ctrl+C to shut down.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Hosting environment: Testing&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Content root path: C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application is shutting down...&#xD;
+[xUnit.net 00:00:20.79]       Assert.Equal() Failure: Values differ&#xD;
+[xUnit.net 00:00:20.79]       Expected: TooManyRequests&#xD;
+[xUnit.net 00:00:20.79]       Actual:   BadRequest&#xD;
+[xUnit.net 00:00:20.79]       Stack Trace:&#xD;
+[xUnit.net 00:00:20.79]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(308,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.EsperarStatus(HttpResponseMessage response, HttpStatusCode expected, String tentativa)&#xD;
+[xUnit.net 00:00:20.80]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(239,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.RateLimit_NaoAceitaTrocaDeIpPorHeaderNaoConfiavel()&#xD;
+[xUnit.net 00:00:20.80]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:20.80]       Output:&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+[xUnit.net 00:00:20.80]         tentativa limitada com X-Forwarded-For variável -&gt; HTTP 400&#xD;
+fail: LinkPulse.Server.Infrastructure.GlobalExceptionHandler[0]&#xD;
+      Erro n�o tratado ao processar GET /api/v1/links.&#xD;
+      System.ArgumentOutOfRangeException: The added or subtracted value results in an un-representable DateTime. (Parameter 'value')&#xD;
+         at System.DateTime.ThrowDateArithmetic(Int32 param)&#xD;
+         at System.DateTime.AddTicks(Int64 value)&#xD;
+         at System.DateTimeOffset.AddDays(Double days)&#xD;
+         at LinkPulse.Server.Controllers.LinksController.Listar(Int32 pagina, Int32 tamanhoPagina, String busca, String pasta, String etiqueta, String status, Nullable`1 criadoEm) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\Controllers\LinksController.cs:line 106&#xD;
+         at lambda_method336(Closure, Object)&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.AwaitableObjectResultExecutor.Execute(ActionContext actionContext, IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.&lt;InvokeActionMethodAsync&gt;g__Logged|12_1(ControllerActionInvoker invoker)&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.&lt;InvokeNextActionFilterAsync&gt;g__Awaited|10_0(ControllerActionInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Rethrow(ActionExecutedContextSealed context)&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State&amp; next, Scope&amp; scope, Object&amp; state, Boolean&amp; isCompleted)&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.InvokeInnerFilterAsync()&#xD;
+      --- End of stack trace from previous location ---&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.&lt;InvokeFilterPipelineAsync&gt;g__Awaited|20_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.&lt;InvokeAsync&gt;g__Logged|17_1(ResourceInvoker invoker)&#xD;
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.&lt;InvokeAsync&gt;g__Logged|17_1(ResourceInvoker invoker)&#xD;
+         at LinkPulse.Server.Security.RequestHardeningMiddleware.InvokeAsync(HttpContext context) in C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Server\Security\RequestHardeningMiddleware.cs:line 57&#xD;
+         at Microsoft.AspNetCore.Diagnostics.StatusCodePagesMiddleware.Invoke(HttpContext context)&#xD;
+         at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)&#xD;
+         at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.&lt;Invoke&gt;g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)&#xD;
+[xUnit.net 00:00:20.89]       /api/v1/links?criadoEm=9999-12-31 causou HTTP 500.&#xD;
+[xUnit.net 00:00:20.89]       Stack Trace:&#xD;
+[xUnit.net 00:00:20.89]         C:\Users\Gabri\source\repos\LinkPulse\LinkPulse.Tests\Integration\TestesOfensivosTests.cs(185,0): at LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(String caminho)&#xD;
+[xUnit.net 00:00:20.89]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:20.89]       Output:&#xD;
+[xUnit.net 00:00:20.89]         Limite numérico: /api/v1/links?criadoEm=9999-12-31 -&gt; HTTP 500&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application is shutting down...&#xD;
+[testcontainers.org 00:00:19.41] Delete Docker container e337246336e6&#xD;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]&#xD;
+      Executed DbCommand (2ms) [Parameters=[@link_Id='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']&#xD;
+      SELECT l."Id", l."Ativo", l."Codigo", l."CriadoEm", l."DominioPersonalizado", l."Etiquetas", l."ExpiraEm", l."IdProprietario", l."IdUsuario", l."Pasta", l."UrlOriginal"&#xD;
+      FROM linkpulse."LinksEncurtados" AS l&#xD;
+      WHERE l."Id" = @link_Id&#xD;
+      LIMIT 2&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application is shutting down...&#xD;
+[testcontainers.org 00:00:21.32] Delete Docker container 5e23374480d4&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application is shutting down...&#xD;
+[testcontainers.org 00:00:21.50] Delete Docker container 570a1451417c&#xD;
+[xUnit.net 00:00:23.82]   Finished:    LinkPulse.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="GABRIEL" outcome="Error" timestamp="2026-09-12T20:26:00.3832861-03:00">
+        <Text>[xUnit.net 00:00:20.24]     LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: "http://[::]/") [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="GABRIEL" outcome="Error" timestamp="2026-09-12T20:26:00.4306475-03:00">
+        <Text>[xUnit.net 00:00:20.29]     LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: "http://[::ffff:192.168.1.1]/") [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="GABRIEL" outcome="Error" timestamp="2026-09-12T20:26:00.5128762-03:00">
+        <Text>[xUnit.net 00:00:20.37]     LinkPulse.Tests.Integration.TestesOfensivosTests.DestinosInternosDisfarcados_DevemSerRejeitados(destino: "http://[::ffff:10.0.0.1]/") [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="GABRIEL" outcome="Error" timestamp="2026-09-12T20:26:00.9320381-03:00">
+        <Text>[xUnit.net 00:00:20.79]     LinkPulse.Tests.Integration.TestesOfensivosTests.RateLimit_NaoAceitaTrocaDeIpPorHeaderNaoConfiavel [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="GABRIEL" outcome="Error" timestamp="2026-09-12T20:26:01.0246558-03:00">
+        <Text>[xUnit.net 00:00:20.89]     LinkPulse.Tests.Integration.TestesOfensivosTests.LimitesNumericos_NaoProvocam500(caminho: "/api/v1/links?criadoEm=9999-12-31") [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

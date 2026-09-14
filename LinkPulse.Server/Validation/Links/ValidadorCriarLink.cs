@@ -11,9 +11,12 @@ public sealed class ValidadorCriarLink : AbstractValidator<CriarLinkDTO>
             .Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("A URL original é obrigatória.")
             .MaximumLength(2048).WithMessage("A URL não pode exceder 2048 caracteres.")
-            .Must(url => ValidadorSegurancaUrl.ValidarUrl(url).Valida)
-            .WithMessage((_, url) =>
-                ValidadorSegurancaUrl.ValidarUrl(url).MensagemErro ?? "URL inválida.");
+            .Custom((url, contexto) =>
+            {
+                var (valida, mensagem) = ValidadorSegurancaUrl.ValidarUrl(url);
+                if (!valida)
+                    contexto.AddFailure(mensagem ?? "URL inválida.");
+            });
 
         When(dados => !string.IsNullOrWhiteSpace(dados.CodigoPersonalizado), () =>
         {
@@ -31,23 +34,9 @@ public sealed class ValidadorCriarLink : AbstractValidator<CriarLinkDTO>
                 .WithMessage("A data de expiração deve ser no futuro.");
         });
 
-        RuleFor(dados => dados.Pasta)
-            .MaximumLength(80).WithMessage("A pasta deve ter no máximo 80 caracteres.")
-            .When(dados => !string.IsNullOrWhiteSpace(dados.Pasta));
-
-        RuleFor(dados => dados.DominioPersonalizado)
-            .MaximumLength(253).WithMessage("O domínio deve ter no máximo 253 caracteres.")
-            .When(dados => !string.IsNullOrWhiteSpace(dados.DominioPersonalizado));
-
-        RuleFor(dados => dados.Etiquetas)
-            .Must(etiquetas => etiquetas is null || etiquetas.Count <= 8)
-            .WithMessage("Use no máximo 8 etiquetas.");
-
-        RuleForEach(dados => dados.Etiquetas)
-            .NotEmpty()
-            .MaximumLength(30)
-            .Matches(@"^[\p{L}\p{N}._-]+$")
-            .WithMessage(
-                "Cada etiqueta deve usar apenas letras, números, ponto, hífen ou sublinhado.");
+        this.AdicionarRegrasMetadados(
+            dados => dados.Pasta,
+            dados => dados.DominioPersonalizado,
+            dados => dados.Etiquetas);
     }
 }

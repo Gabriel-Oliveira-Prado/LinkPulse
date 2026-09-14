@@ -5,6 +5,7 @@ using LinkPulse.Server.OpenApi;
 using LinkPulse.Server.Security;
 using LinkPulse.Server.Validation;
 using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -22,7 +23,11 @@ public static class ConfiguracaoHttp
     public static WebApplicationBuilder AdicionarHttp(this WebApplicationBuilder builder)
     {
         builder.WebHost.ConfigureKestrel(options =>
-            options.Limits.MaxRequestBodySize = RequestHardeningMiddleware.TamanhoMaximoCorpoRequisicao);
+        {
+            options.AddServerHeader = false;
+            options.Limits.MaxRequestBodySize = RequestHardeningMiddleware.TamanhoMaximoCorpoRequisicao;
+        });
+        ConfigurarHosts(builder);
 
         builder.Services.AdicionarDocumentacaoOpenApi(builder.Configuration);
 
@@ -33,6 +38,7 @@ public static class ConfiguracaoHttp
         ConfigurarErrosDeValidacao(builder.Services);
         builder.Services.AddValidatorsFromAssemblyContaining<ValidadorCriarLink>();
         builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
+        builder.Services.AddExceptionHandler<DomainExceptionHandler>();
         builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
         builder.Services.AddProblemDetails();
 
@@ -83,7 +89,9 @@ public static class ConfiguracaoHttp
 
             httpContext.Response.ContentType = "text/html; charset=utf-8";
             await httpContext.Response.WriteAsync(
-                PaginasErro.PaginaNaoEncontrada(httpContext.Request.Path));
+                PaginasErro.PaginaNaoEncontrada(
+                    httpContext.Request.Path,
+                    PaginasErro.ObterUrlInicial(app.Configuration)));
         });
 
         // Mantém caminhos sensíveis ocultos e limita requisições antes dos endpoints.
@@ -172,4 +180,24 @@ public static class ConfiguracaoHttp
 
     private static bool OrigemLocal(string origem) =>
         Uri.TryCreate(origem, UriKind.Absolute, out var uri) && uri.IsLoopback;
+
+    private static void ConfigurarHosts(WebApplicationBuilder builder)
+    {
+        string[] hosts = (builder.Configuration["AllowedHosts"] ?? "").Split(
+            ';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (hosts.Length == 0 || hosts.Any(host =>
+                host.Contains('*') || Uri.CheckHostName(host.Trim('[', ']')) == UriHostNameType.Unknown))
+        {
+            throw new InvalidOperationException(
+                "AllowedHosts deve listar hosts explícitos, sem protocolo, porta ou curingas, separados por ponto e vírgula.");
+        }
+
+        builder.Services.PostConfigure<HostFilteringOptions>(options =>
+        {
+            options.AllowedHosts = hosts;
+            options.AllowEmptyHosts = false;
+            options.IncludeFailureMessage = false;
+        });
+    }
 }

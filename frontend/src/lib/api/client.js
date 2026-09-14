@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || '';
 export const API_ROOT = `${API_BASE_URL}/api/v1`;
 
 const DEFAULT_TIMEOUT_MS = 10000;
@@ -12,9 +12,13 @@ export async function requisitarComTempoLimite(url, options = {}, timeoutMs = DE
     return await fetch(url, {
       credentials: 'include',
       ...options,
-      signal: controller.signal
+      signal: options.signal
+        ? AbortSignal.any([options.signal, controller.signal])
+        : controller.signal
     });
   } catch (error) {
+    if (options.signal?.aborted) throw error;
+
     if (error.name === 'AbortError') {
       throw new Error('A requisição excedeu o tempo limite (timeout).', { cause: error });
     }
@@ -34,13 +38,10 @@ export async function tratarResposta(response, notificarNaoAutorizado = true) {
       errorData = await response.json();
       if (errorData.detail) {
         errorMessage = errorData.detail;
+      } else if (errorData.errors) {
+        errorMessage = Object.values(errorData.errors).flat()[0] || errorData.title || errorMessage;
       } else if (errorData.title) {
         errorMessage = errorData.title;
-      } else if (errorData.errors) {
-        const firstErrorKey = Object.keys(errorData.errors)[0];
-        if (firstErrorKey && errorData.errors[firstErrorKey].length > 0) {
-          errorMessage = errorData.errors[firstErrorKey][0];
-        }
       }
     } catch {
       /* O corpo de uma resposta de erro pode não ser JSON. */
@@ -75,4 +76,18 @@ export async function atualizarTokenCsrf() {
 export async function cabecalhosSeguranca(headers = {}) {
   const token = csrfToken || await atualizarTokenCsrf();
   return { ...headers, 'X-CSRF-TOKEN': token };
+}
+
+export async function getJson(path, options = {}) {
+  const response = await requisitarComTempoLimite(`${API_ROOT}${path}`, options);
+  return tratarResposta(response);
+}
+
+export async function sendJson(path, method, body, { notificarNaoAutorizado = true } = {}) {
+  const response = await requisitarComTempoLimite(`${API_ROOT}${path}`, {
+    method,
+    headers: await cabecalhosSeguranca(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  return tratarResposta(response, notificarNaoAutorizado);
 }

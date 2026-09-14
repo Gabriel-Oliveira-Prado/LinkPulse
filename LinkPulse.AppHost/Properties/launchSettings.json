@@ -9,6 +9,7 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DOTNET_ENVIRONMENT": "Development",
+        "DASHBOARD__FRONTEND__AUTHMODE": "Unsecured",
         "DOTNET_DASHBOARD_OTLP_ENDPOINT_URL": "http://localhost:18889",
         "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "http://localhost:18889",
         "DOTNET_RESOURCE_SERVICE_ENDPOINT_URL": "http://localhost:20193",
@@ -23,6 +24,7 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DOTNET_ENVIRONMENT": "Development",
+        "DASHBOARD__FRONTEND__AUTHMODE": "Unsecured",
         "DOTNET_DASHBOARD_OTLP_ENDPOINT_URL": "https://localhost:18890",
         "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "https://localhost:18890",
         "DOTNET_RESOURCE_SERVICE_ENDPOINT_URL": "https://localhost:20194"

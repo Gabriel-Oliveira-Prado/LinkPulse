@@ -26,4 +26,25 @@ public sealed class OrganizacaoLinksTests
 
         Assert.Equal("\"texto \"\"citado\"\"\"", resultado);
     }
+
+    [Theory]
+    [InlineData("GO.Example.Test.", "go.example.test")]
+    [InlineData(" links.exemplo.com ", "links.exemplo.com")]
+    public void TentarNormalizarDominio_AceitaSomenteHost(string entrada, string esperado)
+    {
+        bool valido = OrganizacaoLinks.TentarNormalizarDominio(entrada, out string? resultado);
+
+        Assert.True(valido);
+        Assert.Equal(esperado, resultado);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/")]
+    [InlineData("exemplo.com/caminho")]
+    [InlineData("localhost")]
+    [InlineData("127.0.0.1")]
+    public void TentarNormalizarDominio_RejeitaUrlOuHostInadequado(string entrada)
+    {
+        Assert.False(OrganizacaoLinks.TentarNormalizarDominio(entrada, out _));
+    }
 }

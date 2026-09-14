@@ -1,17 +1,9 @@
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Interfaces;
-
 namespace LinkPulse.Server.Services;
-
-public sealed class AnalisadorLinks(
-    GerenciadorLinks gerenciadorLinks,
-    IClique cliqueRepositorio,
-    TimeProvider relogio)
+public sealed class AnalisadorLinks(GerenciadorLinks gerenciadorLinks,IClique cliqueRepositorio,TimeProvider relogio)
 {
-    public async Task<EstatisticasLinkDTO?> ObterEstatisticas(
-        string codigo,
-        int dias,
-        CancellationToken cancellationToken)
+    public async Task<EstatisticasLinkDTO?> ObterEstatisticas(string codigo,int dias,CancellationToken cancellationToken)
     {
         dias = dias is 0 or 7 or 30 or 90 or 180 ? dias : 30;
         bool todoHistoricoDisponivel = dias == 0;

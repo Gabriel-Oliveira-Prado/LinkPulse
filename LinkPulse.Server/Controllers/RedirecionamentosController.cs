@@ -11,21 +11,18 @@ public sealed class RedirecionamentosController : ControllerBase
 {
     private readonly GerenciadorLinks _GerenciadorLinks;
     private readonly IClique _CliqueRepositorio;
-    private readonly LinkCache _Cache;
     private readonly FilaCliques _FilaCliques;
     private readonly IConfiguration _Configuracao;
     private readonly TimeProvider _Relogio;
     public RedirecionamentosController(
         GerenciadorLinks gerenciadorLinks,
         IClique cliqueRepositorio,
-        LinkCache cache,
         FilaCliques filaCliques,
         IConfiguration configuracao,
         TimeProvider relogio)
     {
         _GerenciadorLinks = gerenciadorLinks;
         _CliqueRepositorio = cliqueRepositorio;
-        _Cache = cache;
         _FilaCliques = filaCliques;
         _Configuracao = configuracao;
         _Relogio = relogio;
@@ -33,65 +30,31 @@ public sealed class RedirecionamentosController : ControllerBase
     [HttpGet("/r/{codigo}")]
     public async Task<IActionResult> Redirecionar(string codigo,CancellationToken cancellationToken)
     {
-        var linkEmCache = await _Cache.Obter(codigo);
-        Guid idLink;
-        string urlOriginal;
+        var link = await _GerenciadorLinks.ConsultarRedirecionamento(
+            new ConsultaRedirecionamentoDTO(codigo, dominio: null),
+            cancellationToken);
+        if (link is null)
+            return PaginaHtmlNaoEncontrada(PaginasErro.LinkNaoEncontrado(codigo, PaginasErro.ObterUrlInicial(_Configuracao)));
 
-        if (linkEmCache is not null)
-        {
-            bool expirado = linkEmCache.ExpiraEm is { } expiraEm &&
-                            expiraEm <= _Relogio.GetUtcNow();
-            if (!linkEmCache.Ativo || expirado)
-            {
-                await _Cache.Remover(codigo);
-                return PaginaHtmlNaoEncontrada(PaginasErro.LinkExpiradoOuInativo(codigo));
-            }
+        bool expirado = link.ExpiraEm is { } expiraEm && expiraEm <= _Relogio.GetUtcNow();
+        if (!link.Ativo || expirado)
+            return PaginaHtmlNaoEncontrada(PaginasErro.LinkExpiradoOuInativo(codigo, PaginasErro.ObterUrlInicial(_Configuracao)));
 
-            idLink = linkEmCache.Id;
-            urlOriginal = linkEmCache.UrlOriginal;
-        }
-        else
-        {
-            var link = await _GerenciadorLinks.ConsultarRedirecionamento(
-                new ConsultaRedirecionamentoDTO(codigo, dominio: null),
-                cancellationToken);
-
-            if (link is null)
-                return PaginaHtmlNaoEncontrada(PaginasErro.LinkNaoEncontrado(codigo));
-
-            bool expirado = link.ExpiraEm is { } expiraEm &&
-                            expiraEm <= _Relogio.GetUtcNow();
-            if (!link.Ativo || expirado)
-                return PaginaHtmlNaoEncontrada(PaginasErro.LinkExpiradoOuInativo(codigo));
-
-            idLink = link.Id;
-            urlOriginal = link.UrlOriginal;
-            await _Cache.Salvar(codigo, link);
-        }
-
-        await RegistrarAnalytics(idLink, cancellationToken);
-        return Redirect(urlOriginal);
+        await RegistrarAnalytics(link.Id, cancellationToken);
+        return Redirect(link.UrlOriginal);
     }
 
     [HttpGet("/{codigo:regex(^[[a-zA-Z0-9_-]]+$):minlength(3):maxlength(20)}")]
     public async Task<IActionResult> RedirecionarDominioPersonalizado(string codigo,CancellationToken cancellationToken)
     {
         string host = Request.Host.Host.TrimEnd('.').ToLowerInvariant();
-        string[] dominiosPermitidos = _Configuracao
-            .GetSection("CustomDomains:Allowed")
-            .Get<string[]>() ?? Array.Empty<string>();
-        bool hostPermitido = dominiosPermitidos.Any(dominio =>
-            string.Equals(dominio.Trim().TrimEnd('.'), host, StringComparison.OrdinalIgnoreCase));
-        if (!hostPermitido)
-            return NotFound();
-
         var link = await _GerenciadorLinks.ConsultarRedirecionamento(
             new ConsultaRedirecionamentoDTO(codigo, host),
             cancellationToken);
         bool expirado = link?.ExpiraEm is { } expiraEm &&
                         expiraEm <= _Relogio.GetUtcNow();
         if (link is null || !link.Ativo || expirado)
-            return PaginaHtmlNaoEncontrada(PaginasErro.LinkNaoEncontrado(codigo));
+            return PaginaHtmlNaoEncontrada(PaginasErro.LinkNaoEncontrado(codigo, PaginasErro.ObterUrlInicial(_Configuracao)));
 
         await RegistrarAnalytics(link.Id, cancellationToken);
         return Redirect(link.UrlOriginal);

@@ -2,7 +2,7 @@ import React from 'react';
 import { Download, Trash2 } from 'lucide-react';
 import { Button } from '../Button.jsx';
 
-export const DashboardSummary = ({ items, totalItems, onExport, onClear }) => {
+export const DashboardSummary = ({ items, totalItems, onExport, onClear, busy }) => {
   const totalClicks = items.reduce((total, item) => total + item.totalCliques, 0);
   const activeCount = items.filter((item) => item.ativo).length;
 
@@ -25,8 +25,8 @@ export const DashboardSummary = ({ items, totalItems, onExport, onClear }) => {
             variant="danger"
             size="sm"
             onClick={onClear}
+            disabled={busy}
             icon={<Trash2 size={14} />}
-            tabIndex={10}
             title="Excluir todo o histórico"
           >
             Limpar Histórico

@@ -3,11 +3,10 @@ import { BarChart2, LayoutDashboard, LogOut, PlusCircle, Settings, UserRound } f
 import { Button } from './Button.jsx';
 import { Logo } from './Logo.jsx';
 
-const NavLink = ({ active, onClick, icon, children, tabIndex = 0 }) => (
+const NavLink = ({ active, onClick, icon, children }) => (
   <button
     type="button"
     onClick={onClick}
-    tabIndex={tabIndex}
     className={`header-nav__link ${active ? 'is-active' : ''}`}
   >
     {icon}
@@ -30,7 +29,6 @@ export const AppHeader = ({
         type="button"
         className="header-brand"
         onClick={() => onNavigate('home')}
-        tabIndex={1}
       >
         <Logo />
       </button>
@@ -40,7 +38,6 @@ export const AppHeader = ({
           active={activeTab === 'home'}
           onClick={() => onNavigate('home')}
           icon={<PlusCircle size={16} />}
-          tabIndex={2}
         >
           Novo link
         </NavLink>
@@ -49,13 +46,12 @@ export const AppHeader = ({
           active={activeTab === 'dashboard'}
           onClick={() => onNavigate('dashboard')}
           icon={<LayoutDashboard size={16} />}
-          tabIndex={3}
         >
           Meus links
         </NavLink>
 
         {selectedSlug && activeTab === 'stats' && (
-          <NavLink active icon={<BarChart2 size={16} />} tabIndex={4}>
+          <NavLink active icon={<BarChart2 size={16} />}>
             /{selectedSlug}
           </NavLink>
         )}

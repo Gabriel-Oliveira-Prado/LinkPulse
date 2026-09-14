@@ -12,17 +12,17 @@ public sealed class GerenciadorLinks
     private const string CodigoSessaoVisitanteConvertida = "LP004";
     private const int MaximoTentativasCodigo = 10;
     private readonly ILink _LinkRepositorio;
-    private readonly IConfiguration _Configuracao;
     private readonly TimeProvider _Relogio;
+    private readonly LinkCache _Cache;
 
     public GerenciadorLinks(
         ILink linkRepositorio,
-        IConfiguration configuracao,
-        TimeProvider relogio)
+        TimeProvider relogio,
+        LinkCache cache)
     {
         _LinkRepositorio = linkRepositorio;
-        _Configuracao = configuracao;
         _Relogio = relogio;
+        _Cache = cache;
     }
 
     public async Task<LinkEncurtadoDTO> Criar(
@@ -31,12 +31,11 @@ public sealed class GerenciadorLinks
         Guid? idUsuario,
         CancellationToken cancellationToken)
     {
-        if (!OrganizacaoLinks.TentarNormalizarDominioPermitido(
+        if (!OrganizacaoLinks.TentarNormalizarDominio(
                 requisicao.DominioPersonalizado,
-                _Configuracao,
                 out string? dominioPersonalizado))
         {
-            throw new DominioPersonalizadoNaoPermitidoException(
+            throw new DominioPersonalizadoInvalidoException(
                 requisicao.DominioPersonalizado);
         }
 
@@ -87,51 +86,80 @@ public sealed class GerenciadorLinks
         CancellationToken cancellationToken) =>
         _LinkRepositorio.ListarParaExportacao(cancellationToken);
 
-    public Task<DadosRedirecionamentoDTO?> ConsultarRedirecionamento(
+    public async Task<DadosRedirecionamentoDTO?> ConsultarRedirecionamento(
         ConsultaRedirecionamentoDTO consulta,
-        CancellationToken cancellationToken) =>
-        _LinkRepositorio.ConsultarRedirecionamento(consulta, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        // A chave do cache usa apenas o código; domínios personalizados são
+        // consultados no banco para conferir também o host de cada acesso.
+        if (consulta.Dominio is not null)
+            return await _LinkRepositorio.ConsultarRedirecionamento(consulta, cancellationToken);
+
+        var link = await _Cache.Obter(consulta.Codigo);
+        if (link is not null)
+            return link;
+
+        link = await _LinkRepositorio.ConsultarRedirecionamento(consulta, cancellationToken);
+        if (link is { Ativo: true })
+            await _Cache.Salvar(consulta.Codigo, link);
+        return link;
+    }
 
     public Task<LinkEncurtadoDTO?> AlternarEstado(
         string codigo,
         CancellationToken cancellationToken) =>
-        _LinkRepositorio.AlternarEstado(codigo, cancellationToken);
+        InvalidarCacheAposAlteracao(_LinkRepositorio.AlternarEstado(codigo, cancellationToken));
 
     public Task<LinkEncurtadoDTO?> AlterarExpiracao(
         AlteracaoExpiracaoLinkDTO alteracao,
         CancellationToken cancellationToken) =>
-        _LinkRepositorio.AlterarExpiracao(alteracao, cancellationToken);
+        InvalidarCacheAposAlteracao(_LinkRepositorio.AlterarExpiracao(alteracao, cancellationToken));
 
     public async Task<LinkEncurtadoDTO?> AtualizarMetadados(
         string codigo,
         AtualizarMetadadosLinkDTO requisicao,
         CancellationToken cancellationToken)
     {
-        if (!OrganizacaoLinks.TentarNormalizarDominioPermitido(
+        if (!OrganizacaoLinks.TentarNormalizarDominio(
                 requisicao.DominioPersonalizado,
-                _Configuracao,
                 out string? dominioPersonalizado))
         {
-            throw new DominioPersonalizadoNaoPermitidoException(
+            throw new DominioPersonalizadoInvalidoException(
                 requisicao.DominioPersonalizado);
         }
 
         string? pasta = OrganizacaoLinks.NormalizarPasta(requisicao.Pasta);
         string etiquetas = OrganizacaoLinks.SerializarEtiquetas(requisicao.Etiquetas);
-        return await _LinkRepositorio.AlterarMetadados(
+        return await InvalidarCacheAposAlteracao(_LinkRepositorio.AlterarMetadados(
             new AlteracaoMetadadosLinkDTO(
                 codigo,
                 pasta,
                 etiquetas,
                 dominioPersonalizado),
-            cancellationToken);
+            cancellationToken));
     }
 
-    public Task<bool> Excluir(string codigo, CancellationToken cancellationToken) =>
-        _LinkRepositorio.Excluir(codigo, cancellationToken);
+    public async Task<bool> Excluir(string codigo, CancellationToken cancellationToken)
+    {
+        bool excluido = await _LinkRepositorio.Excluir(codigo, cancellationToken);
+        if (excluido)
+            await _Cache.Remover(codigo);
+        return excluido;
+    }
 
-    public Task ExcluirTodos(CancellationToken cancellationToken) =>
-        _LinkRepositorio.ExcluirTodos(cancellationToken);
+    public async Task ExcluirTodos(CancellationToken cancellationToken)
+    {
+        await _LinkRepositorio.ExcluirTodos(cancellationToken);
+        await _Cache.Limpar();
+    }
+
+    private async Task<LinkEncurtadoDTO?> InvalidarCacheAposAlteracao(Task<LinkEncurtadoDTO?> operacao)
+    {
+        var link = await operacao;
+        if (link is not null)
+            await _Cache.Remover(link.Codigo);
+        return link;
+    }
 
     private async Task Salvar(LinkEncurtado link, CancellationToken cancellationToken)
     {

@@ -10,19 +10,22 @@ public sealed class RequestHardeningMiddleware(RequestDelegate next)
     private static readonly HashSet<string> DiretoriosSensiveis = new(StringComparer.OrdinalIgnoreCase)
     {
         ".git", ".svn", ".hg", ".idea", ".vscode", ".vs", ".linkpulse",
-        "bin", "obj", "node_modules", "secrets", "private", "backup", "backups"
+        "bin", "obj", "node_modules", "secrets", "private", "backup", "backups",
+        "src", "@vite", "@fs", "@id", "@react-refresh"
     };
 
     private static readonly HashSet<string> ArquivosSensiveis = new(StringComparer.OrdinalIgnoreCase)
     {
         "aspire.config.json", "directory.build.props", "directory.build.targets",
-        "global.json", "web.config", "secrets.json", ".npmrc", ".yarnrc.yml"
+        "global.json", "web.config", "secrets.json", ".npmrc", ".yarnrc.yml",
+        "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+        "vite.config.js", "vite.config.test.js", "eslint.config.js"
     };
 
     private static readonly string[] ExtensoesSensiveis =
     [
         ".db", ".db-wal", ".db-shm", ".db-journal", ".pem", ".key", ".pfx",
-        ".p12", ".cer", ".der", ".snk"
+        ".p12", ".cer", ".der", ".snk", ".map", ".cs", ".csproj", ".jsx", ".tsx"
     ];
 
     public async Task InvokeAsync(HttpContext context)

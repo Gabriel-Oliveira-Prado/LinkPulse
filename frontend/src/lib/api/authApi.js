@@ -1,122 +1,36 @@
-import {
-  API_ROOT,
-  atualizarTokenCsrf,
-  cabecalhosSeguranca,
-  requisitarComTempoLimite,
-  tratarResposta
-} from './client.js';
+import { atualizarTokenCsrf, getJson, sendJson } from './client.js';
+
+// Toda troca de identidade renova o token CSRF depois de receber o novo cookie.
+async function alterarSessao(path, body, { method = 'POST', notificarNaoAutorizado = false } = {}) {
+  const result = await sendJson(`/auth${path}`, method, body, { notificarNaoAutorizado });
+  await atualizarTokenCsrf();
+  return result;
+}
 
 export const authApi = {
-  async inicializarSeguranca() {
-    await atualizarTokenCsrf();
-  },
+  inicializarSeguranca: atualizarTokenCsrf,
 
-  async obterSessao() {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/session`);
-    return tratarResposta(response);
-  },
+  obterSessao: () => getJson('/auth/session'),
 
-  async garantirSessao() {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/session`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca()
-    });
-    await tratarResposta(response);
-    await atualizarTokenCsrf();
-  },
+  garantirSessao: () => alterarSessao('/session', undefined, { notificarNaoAutorizado: true }),
 
-  async cadastrar(email, senha) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/register`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ email, senha })
-    });
-    const result = await tratarResposta(response, false);
-    await atualizarTokenCsrf();
-    return result;
-  },
+  cadastrar: (email, senha) => alterarSessao('/register', { email, senha }),
 
-  async entrar(email, senha) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/login`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ email, senha })
-    });
-    const result = await tratarResposta(response, false);
-    await atualizarTokenCsrf();
-    return result;
-  },
+  entrar: (email, senha) => alterarSessao('/login', { email, senha }),
 
-  async solicitarRedefinicaoSenha(email) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/forgot-password`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ email })
-    });
-    return tratarResposta(response, false);
-  },
+  solicitarRedefinicaoSenha: (email) =>
+    sendJson('/auth/forgot-password', 'POST', { email }, { notificarNaoAutorizado: false }),
 
-  async redefinirSenha(token, novaSenha) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/reset-password`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ token, novaSenha })
-    });
-    const result = await tratarResposta(response, false);
-    await atualizarTokenCsrf();
-    return result;
-  },
+  redefinirSenha: (token, novaSenha) => alterarSessao('/reset-password', { token, novaSenha }),
 
-  async recuperarConta(email, codigoRecuperacao, novaSenha) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/recover`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ email, codigoRecuperacao, novaSenha })
-    });
-    const result = await tratarResposta(response, false);
-    await atualizarTokenCsrf();
-    return result;
-  },
+  recuperarConta: (email, codigoRecuperacao, novaSenha) =>
+    alterarSessao('/recover', { email, codigoRecuperacao, novaSenha }),
 
-  async alterarSenha(senhaAtual, novaSenha) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/change-password`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ senhaAtual, novaSenha })
-    });
-    const result = await tratarResposta(response, false);
-    await atualizarTokenCsrf();
-    return result;
-  },
+  alterarSenha: (senhaAtual, novaSenha) => alterarSessao('/change-password', { senhaAtual, novaSenha }),
 
-  async revogarSessoes() {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/revoke-sessions`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca()
-    });
-    const result = await tratarResposta(response);
-    await atualizarTokenCsrf();
-    return result;
-  },
+  revogarSessoes: () => alterarSessao('/revoke-sessions', undefined, { notificarNaoAutorizado: true }),
 
-  async excluirConta(senha) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/account`, {
-      method: 'DELETE',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ senha, confirmar: true })
-    });
-    const result = await tratarResposta(response, false);
-    await atualizarTokenCsrf();
-    return result;
-  },
+  excluirConta: (senha) => alterarSessao('/account', { senha, confirmar: true }, { method: 'DELETE' }),
 
-  async sair() {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/auth/logout`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca()
-    });
-    const result = await tratarResposta(response);
-    await atualizarTokenCsrf();
-    return result;
-  }
+  sair: () => alterarSessao('/logout', undefined, { notificarNaoAutorizado: true })
 };

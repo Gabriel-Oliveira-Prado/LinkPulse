@@ -30,22 +30,19 @@ public static class ConfiguracaoSeguranca
             options.IncludeSubDomains = true;
         });
 
-        ConfigurarLimitesRequisicao(builder);
+        builder.AdicionarLimitesRequisicao();
         return builder;
     }
 
     public static WebApplication UsarSeguranca(this WebApplication app)
     {
+        app.UsarCabecalhosSeguranca();
+
         if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
         {
             app.UseHsts();
             app.UseHttpsRedirection();
         }
-
-        app.UseSecurityHeaders(policies => policies
-            .AddContentTypeOptionsNoSniff()
-            .AddFrameOptionsDeny()
-            .AddReferrerPolicyStrictOriginWhenCrossOrigin());
 
         app.UsarDocumentacaoOpenApi();
         app.UseAuthentication();
@@ -56,6 +53,35 @@ public static class ConfiguracaoSeguranca
             app.UseRateLimiter();
 
         return app;
+    }
+
+    public static WebApplication UsarCabecalhosSeguranca(this WebApplication app)
+    {
+        // Apenas o Swagger local usa um script inline de inicialização.
+        app.UseWhen(context => app.Environment.IsDevelopment() &&
+            context.Request.Path.StartsWithSegments("/swagger"), branch =>
+            branch.UseSecurityHeaders(policies => AdicionarCabecalhos(policies, swaggerLocal: true)));
+        app.UseWhen(context => !app.Environment.IsDevelopment() ||
+            !context.Request.Path.StartsWithSegments("/swagger"), branch =>
+            branch.UseSecurityHeaders(policies => AdicionarCabecalhos(policies, swaggerLocal: false)));
+        return app;
+    }
+
+    private static void AdicionarCabecalhos(HeaderPolicyCollection policies, bool swaggerLocal)
+    {
+        string scripts = swaggerLocal ? "'self' 'unsafe-inline'" : "'self'";
+        // React, os gráficos e SweetAlert usam estilos inline; scripts continuam restritos.
+        string csp = $"default-src 'none'; script-src {scripts}; script-src-attr 'none'; " +
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; " +
+            "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; " +
+            "frame-ancestors 'none'; frame-src 'none'";
+        policies
+            .AddContentTypeOptionsNoSniff()
+            .AddFrameOptionsDeny()
+            .AddReferrerPolicyStrictOriginWhenCrossOrigin()
+            .AddCustomHeader("Content-Security-Policy", csp)
+            .AddCustomHeader("Permissions-Policy",
+                "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()");
     }
 
     private static void ConfigurarProtecaoDados(WebApplicationBuilder builder)
@@ -84,7 +110,7 @@ public static class ConfiguracaoSeguranca
         }
     }
 
-    private static void ConfigurarLimitesRequisicao(WebApplicationBuilder builder)
+    public static WebApplicationBuilder AdicionarLimitesRequisicao(this WebApplicationBuilder builder)
     {
         builder.Services.AddRateLimiter(options =>
         {
@@ -94,6 +120,7 @@ public static class ConfiguracaoSeguranca
             AdicionarLimite(options, "LinkCreationPolicy", builder.Environment.IsDevelopment() ? 1000 : 10);
             AdicionarLimite(options, "ApiManagementPolicy", builder.Environment.IsDevelopment() ? 1000 : 30);
         });
+        return builder;
     }
 
     private static void AdicionarLimite(

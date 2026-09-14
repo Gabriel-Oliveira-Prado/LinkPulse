@@ -57,6 +57,12 @@ public class UrlSecurityValidatorTests
     [InlineData("http://172.16.0.5")]
     [InlineData("http://169.254.169.254")] /* Endpoint de metadados da AWS. */
     [InlineData("http://0.0.0.0")]
+    [InlineData("http://[::]/")]
+    [InlineData("http://[::1]/")]
+    [InlineData("http://[::ffff:192.168.1.1]/")]
+    [InlineData("http://[::ffff:10.0.0.1]/")]
+    [InlineData("http://[::ffff:127.0.0.1]/")]
+    [InlineData("http://[::ffff:169.254.169.254]/")]
     public void ValidateUrl_RejectsPrivateAndLoopbackIPs(string input)
     {
         var (isValid, errorMessage) = ValidadorSegurancaUrl.ValidarUrl(input);
@@ -68,6 +74,8 @@ public class UrlSecurityValidatorTests
     [InlineData("https://google.com")]
     [InlineData("https://github.com/dotnet/aspnetcore")]
     [InlineData("http://microsoft.com")]
+    [InlineData("https://[2606:4700:4700::1111]/")]
+    [InlineData("https://[::ffff:1.1.1.1]/")]
     public void ValidateUrl_AcceptsValidPublicUrls(string input)
     {
         var (isValid, errorMessage) = ValidadorSegurancaUrl.ValidarUrl(input);

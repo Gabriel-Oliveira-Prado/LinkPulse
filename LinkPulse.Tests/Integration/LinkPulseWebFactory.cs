@@ -5,13 +5,17 @@ using LinkPulse.Server.Configuration;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Security;
 using LinkPulse.Server.Services;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
+using StackExchange.Redis;
 using System.Collections.Concurrent;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -22,6 +26,11 @@ namespace LinkPulse.Tests.Integration;
 
 public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    private readonly IContainer _redis = new ContainerBuilder("redis:8.6")
+        .WithPortBinding(6379, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(6379))
+        .Build();
+    private IConnectionMultiplexer? _conexaoRedis;
     private readonly PostgreSqlContainer _banco = new PostgreSqlBuilder("postgres:18.3")
         .WithDatabase("linkpulse_testes")
         .WithUsername("postgres")
@@ -32,9 +41,14 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>, IAsync
 
     public EmissorEmailAutenticacaoTeste EmissorEmail { get; } = new();
 
+    public Task PararProcessadorCliques() => Services.GetServices<IHostedService>()
+        .OfType<ProcessadorCliques>().Single().StopAsync(CancellationToken.None);
+
     async Task IAsyncLifetime.InitializeAsync()
     {
-        await _banco.StartAsync();
+        await Task.WhenAll(_banco.StartAsync(), _redis.StartAsync());
+        _conexaoRedis = await ConnectionMultiplexer.ConnectAsync(
+            $"{_redis.Hostname}:{_redis.GetMappedPublicPort(6379)}");
         _conexaoAdministrativa = _banco.GetConnectionString();
 
         var options = new DbContextOptionsBuilder<LinkPulseDbContext>()
@@ -62,11 +76,12 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>, IAsync
             ?? throw new InvalidOperationException("A conexão administrativa de testes ainda não foi criada.");
 
         builder.UseEnvironment("Testing");
-        builder.UseSetting("CustomDomains:Allowed:0", "go.example.test");
+        builder.UseSetting("AllowedHosts", "localhost;127.0.0.1;[::1];go.example.test");
         builder.UseSetting("ConnectionStrings:linkpulse-runtime", conexaoAplicacao);
         builder.ConfigureServices(services =>
         {
-            services.RemoveAll(typeof(StackExchange.Redis.IConnectionMultiplexer));
+            services.RemoveAll<IConnectionMultiplexer>();
+            services.AddSingleton<IConnectionMultiplexer>(_conexaoRedis!);
             services.RemoveAll<LinkPulseDbContext>();
             services.RemoveAll<DbContextOptions<LinkPulseDbContext>>();
             services.AddDbContext<LinkPulseDbContext>(options =>
@@ -79,6 +94,8 @@ public sealed class LinkPulseWebFactory : WebApplicationFactory<Program>, IAsync
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
+        _conexaoRedis?.Dispose();
+        await _redis.DisposeAsync();
         await _banco.DisposeAsync();
     }
 }

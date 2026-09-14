@@ -21,6 +21,7 @@ export const LinksTable = ({
   copiedId,
   page,
   pagination,
+  busy,
   onCopy,
   onOpenQrCode,
   onSelectStats,
@@ -44,10 +45,9 @@ export const LinksTable = ({
         </tr>
       </thead>
       <tbody>
-        {items.map((item, index) => {
+        {items.map((item) => {
           const shortUrl = obterUrlCurta(item);
           const isExpired = item.expiraEm && new Date(item.expiraEm) <= new Date();
-          const tabBase = 11 + index * 9;
 
           return (
             <tr key={item.id}>
@@ -57,7 +57,6 @@ export const LinksTable = ({
                   href={shortUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  tabIndex={tabBase}
                 >
                   {item.dominioPersonalizado ? `${item.dominioPersonalizado}/${item.codigo}` : `/r/${item.codigo}`}
                   <ExternalLink size={12} />
@@ -95,7 +94,6 @@ export const LinksTable = ({
                       className="links-table__icon-button"
                       type="button"
                       onClick={() => onShowTotalClicks(item.totalCliques)}
-                      tabIndex={tabBase + 1}
                       title="Visualizar quantidade exata de cliques"
                     >
                       <Eye size={15} />
@@ -116,7 +114,6 @@ export const LinksTable = ({
                     variant="ghost"
                     size="sm"
                     onClick={() => onCopy(shortUrl, item.id)}
-                    tabIndex={tabBase + 2}
                     title="Copiar URL curta"
                     icon={copiedId === item.id ? <Check size={14} style={{ color: 'var(--color-success)' }} /> : <Copy size={14} />}
                     style={{ padding: '4px 8px' }}
@@ -125,7 +122,6 @@ export const LinksTable = ({
                     variant="ghost"
                     size="sm"
                     onClick={() => onOpenQrCode(item)}
-                    tabIndex={tabBase + 3}
                     icon={<QrCode size={14} />}
                     title="Exibir ou baixar QR Code"
                     style={{ padding: '4px 8px' }}
@@ -134,7 +130,6 @@ export const LinksTable = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => onSelectStats(item.codigo)}
-                    tabIndex={tabBase + 4}
                     icon={<BarChart2 size={14} />}
                     title="Ver análises de cliques"
                     style={{ padding: '4px 8px' }}
@@ -144,7 +139,7 @@ export const LinksTable = ({
                       variant="secondary"
                       size="sm"
                       onClick={() => onUpdateExpiration(item.codigo, true, item.expiraEm)}
-                      tabIndex={tabBase + 5}
+                      disabled={busy}
                       icon={<RotateCcw size={14} style={{ color: 'var(--color-success)' }} />}
                       title="Reativar link expirado e definir nova validade"
                       style={{ padding: '4px 8px' }}
@@ -155,7 +150,7 @@ export const LinksTable = ({
                         variant={item.ativo ? 'ghost' : 'secondary'}
                         size="sm"
                         onClick={() => onToggle(item.codigo, item.ativo)}
-                        tabIndex={tabBase + 5}
+                        disabled={busy}
                         icon={<Power size={14} style={{ color: item.ativo ? 'var(--color-text-muted)' : 'var(--color-success)' }} />}
                         title={item.ativo ? 'Desativar link' : 'Ativar link'}
                         style={{ padding: '4px 8px' }}
@@ -164,7 +159,7 @@ export const LinksTable = ({
                         variant="ghost"
                         size="sm"
                         onClick={() => onUpdateExpiration(item.codigo, false, item.expiraEm)}
-                        tabIndex={tabBase + 6}
+                        disabled={busy}
                         icon={<Clock size={14} />}
                         title="Editar validade deste link"
                         style={{ padding: '4px 8px' }}
@@ -175,7 +170,7 @@ export const LinksTable = ({
                     variant="ghost"
                     size="sm"
                     onClick={() => onEditMetadata(item)}
-                    tabIndex={tabBase + 7}
+                    disabled={busy}
                     icon={<FolderPen size={14} />}
                     title="Editar pasta e etiquetas"
                     style={{ padding: '4px 8px' }}
@@ -184,7 +179,7 @@ export const LinksTable = ({
                     variant="danger"
                     size="sm"
                     onClick={() => onDelete(item.codigo)}
-                    tabIndex={tabBase + 8}
+                    disabled={busy}
                     icon={<Trash2 size={14} />}
                     title="Excluir link do histórico"
                     style={{ padding: '4px 8px' }}
@@ -206,18 +201,16 @@ export const LinksTable = ({
           <Button
             variant="secondary"
             size="sm"
-            disabled={page <= 1}
+            disabled={busy || page <= 1}
             onClick={() => onPageChange(page - 1)}
-            tabIndex={100}
           >
             Anterior
           </Button>
           <Button
             variant="secondary"
             size="sm"
-            disabled={page >= pagination.totalPaginas}
+            disabled={busy || page >= pagination.totalPaginas}
             onClick={() => onPageChange(page + 1)}
-            tabIndex={101}
           >
             Próxima
           </Button>

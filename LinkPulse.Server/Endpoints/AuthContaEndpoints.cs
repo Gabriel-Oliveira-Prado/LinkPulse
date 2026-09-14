@@ -1,5 +1,4 @@
 using FluentValidation;
-using LinkPulse.Server.Domain;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Security;
 using LinkPulse.Server.Services;
@@ -57,22 +56,10 @@ public static partial class AuthEndpoints
         if (TemConta(usuarioAtual))
             return Conflito("Esta sessão já está vinculada a uma conta.");
 
-        ResultadoCredenciais? resultado;
-        try
-        {
-            resultado = await usuarios.Cadastrar(
-                requisicao,
-                DefinicoesSessaoAnonima.ObterIdProprietario(usuarioAtual),
-                cancellationToken);
-        }
-        catch (EmailJaCadastradoException)
-        {
-            return Conflito("Este e-mail já está cadastrado.");
-        }
-        catch (SessaoJaVinculadaException)
-        {
-            return Conflito("Esta sessão já está vinculada a uma conta.");
-        }
+        var resultado = await usuarios.Cadastrar(
+            requisicao,
+            DefinicoesSessaoAnonima.ObterIdProprietario(usuarioAtual),
+            cancellationToken);
 
         if (resultado is null)
             return Conflito("Este e-mail já está cadastrado.");

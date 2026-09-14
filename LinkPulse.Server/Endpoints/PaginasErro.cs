@@ -5,6 +5,8 @@ namespace LinkPulse.Server.Endpoints;
 /* Estas páginas ficam fora do bundle React para responder mesmo quando o frontend não carrega. */
 public static class PaginasErro
 {
+    private static readonly string LogoSvg = CarregarLogo();
+
     private const string BaseStyles = """
 
         :root {
@@ -53,17 +55,23 @@ public static class PaginasErro
         .brand {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 9px;
             margin-bottom: 28px;
         }
 
+        .brand svg {
+            display: block;
+            width: 35px;
+            height: 35px;
+            flex: 0 0 auto;
+        }
+
         .brand span {
-            font-family: 'Fraunces', Georgia, serif;
-            font-style: italic;
             font-weight: 600;
-            font-size: 1.3rem;
-            color: var(--color-text-primary);
-            letter-spacing: -0.01em;
+            font-size: 1.28rem;
+            line-height: 1;
+            color: var(--color-accent);
+            letter-spacing: -0.035em;
         }
 
         .code {
@@ -90,6 +98,7 @@ public static class PaginasErro
         }
 
         .slug {
+            overflow-wrap: anywhere;
             font-family: 'JetBrains Mono', monospace;
             background: var(--color-bg);
             border: 1px solid var(--color-border);
@@ -116,17 +125,20 @@ public static class PaginasErro
         }
         """;
 
-    private const string PulseSvg = """
-        <div class="brand">
-            <svg width="44" height="20" viewBox="0 0 48 20" fill="none" aria-hidden="true">
-                <path d="M0 10 H12 L16 2 L22 18 L26 10 H36" stroke="#1E3A5F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                <circle cx="36" cy="10" r="3" fill="#1E3A5F" />
-            </svg>
-            <span>LinkPulse</span>
-        </div>
-        """;
+    private static string CarregarLogo()
+    {
+        using var recurso = typeof(PaginasErro).Assembly.GetManifestResourceStream("LinkPulse.Logo.svg")!;
+        using var leitor = new StreamReader(recurso);
+        return leitor.ReadToEnd();
+    }
 
-    private static string Montar(string titulo, string conteudo) => $$"""
+    public static string ObterUrlInicial(IConfiguration configuracao) =>
+        Uri.TryCreate(configuracao["Frontend:Url"], UriKind.Absolute, out var url) &&
+        url.Scheme is "http" or "https"
+            ? url.AbsoluteUri
+            : "/";
+
+    private static string Montar(string titulo, string conteudo, string urlInicial) => $$"""
         <!DOCTYPE html>
         <html lang="pt-BR">
         <head>
@@ -137,35 +149,36 @@ public static class PaginasErro
             <style>{{BaseStyles}}</style>
         </head>
         <body>
-            <div class="card">
-                {{PulseSvg}}
+            <main class="card">
+                <div class="brand">
+                    <span aria-hidden="true">{{LogoSvg}}</span>
+                    <span>LinkPulse</span>
+                </div>
                 {{conteudo}}
-            </div>
+                <a class="button" href="{{WebUtility.HtmlEncode(urlInicial)}}">Ir para o LinkPulse</a>
+            </main>
         </body>
         </html>
         """;
 
-    public static string LinkNaoEncontrado(string codigo) => Montar("Link não encontrado", $"""
+    public static string LinkNaoEncontrado(string codigo, string urlInicial = "/") => Montar("Link não encontrado", $"""
         <span class="code">ERRO 404</span>
         <h1>Este link não existe</h1>
         <p>O endereço <span class="slug">/r/{WebUtility.HtmlEncode(codigo)}</span> não foi encontrado.
         Ele pode ter sido digitado errado, removido ou nunca existiu.</p>
-        <a class="button" href="/">Ir para o LinkPulse</a>
-        """);
+        """, urlInicial);
 
-    public static string LinkExpiradoOuInativo(string codigo) => Montar("Link indisponível", $"""
+    public static string LinkExpiradoOuInativo(string codigo, string urlInicial = "/") => Montar("Link indisponível", $"""
         <span class="code">ERRO 404</span>
         <h1>Este link não está mais disponível</h1>
         <p>O endereço <span class="slug">/r/{WebUtility.HtmlEncode(codigo)}</span> expirou ou foi
         desativado pelo criador. Se você é o dono deste link, pode reativá-lo no painel.</p>
-        <a class="button" href="/">Ir para o LinkPulse</a>
-        """);
+        """, urlInicial);
 
-    public static string PaginaNaoEncontrada(string caminho) => Montar("Página não encontrada", $"""
+    public static string PaginaNaoEncontrada(string caminho, string urlInicial = "/") => Montar("Página não encontrada", $"""
         <span class="code">ERRO 404</span>
         <h1>Página não encontrada</h1>
         <p>Não existe nada em <span class="slug">{WebUtility.HtmlEncode(caminho)}</span>.
         Confira o endereço ou volte para a página inicial.</p>
-        <a class="button" href="/">Ir para o LinkPulse</a>
-        """);
+        """, urlInicial);
 }

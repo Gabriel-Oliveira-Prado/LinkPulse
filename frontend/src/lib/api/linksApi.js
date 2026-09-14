@@ -1,16 +1,11 @@
-import { API_ROOT, cabecalhosSeguranca, requisitarComTempoLimite, tratarResposta } from './client.js';
+import { API_ROOT, getJson, sendJson, requisitarComTempoLimite, tratarResposta } from './client.js';
+
+const caminhoLink = (slug) => `/links/${encodeURIComponent(slug)}`;
 
 export const linksApi = {
-  async criarLink(payload) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/links`, {
-      method: 'POST',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload)
-    });
-    return tratarResposta(response);
-  },
+  criarLink: (payload) => sendJson('/links', 'POST', payload),
 
-  async obterLinks(pagina = 1, tamanhoPagina = 10, filtros = {}) {
+  obterLinks(pagina = 1, tamanhoPagina = 10, filtros = {}, options = {}) {
     const params = new URLSearchParams({
       pagina: String(pagina),
       tamanhoPagina: String(tamanhoPagina)
@@ -22,66 +17,31 @@ export const linksApi = {
       }
     });
 
-    const response = await requisitarComTempoLimite(`${API_ROOT}/links?${params}`);
-    return tratarResposta(response);
+    return getJson(`/links?${params}`, options);
   },
 
-  async obterEstatisticasLink(slug, dias = 30) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}/stats?dias=${dias}`);
-    return tratarResposta(response);
-  },
+  obterEstatisticasLink: (slug, dias = 30, options = {}) =>
+    getJson(`${caminhoLink(slug)}/stats?dias=${dias}`, options),
 
-  async atualizarMetadadosLink(slug, pasta, etiquetas, dominioPersonalizado = null) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}/metadata`, {
-      method: 'PATCH',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        pasta: pasta || null,
-        etiquetas,
-        dominioPersonalizado: dominioPersonalizado || null
-      })
-    });
-    return tratarResposta(response);
-  },
+  atualizarMetadadosLink: (slug, pasta, etiquetas, dominioPersonalizado = null) =>
+    sendJson(`${caminhoLink(slug)}/metadata`, 'PATCH', {
+      pasta: pasta || null,
+      etiquetas,
+      dominioPersonalizado: dominioPersonalizado || null
+    }),
 
   async baixarLinksCsv() {
     const response = await requisitarComTempoLimite(`${API_ROOT}/links/export.csv`);
-    if (!response.ok) {
-      await tratarResposta(response);
-    }
+    if (!response.ok) await tratarResposta(response);
     return response.blob();
   },
 
-  async alternarLink(slug) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}/toggle`, {
-      method: 'PATCH',
-      headers: await cabecalhosSeguranca()
-    });
-    return tratarResposta(response);
-  },
+  alternarLink: (slug) => sendJson(`${caminhoLink(slug)}/toggle`, 'PATCH'),
 
-  async atualizarExpiracaoLink(slug, expiraEm) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}/expiration`, {
-      method: 'PATCH',
-      headers: await cabecalhosSeguranca({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ expiraEm })
-    });
-    return tratarResposta(response);
-  },
+  atualizarExpiracaoLink: (slug, expiraEm) =>
+    sendJson(`${caminhoLink(slug)}/expiration`, 'PATCH', { expiraEm }),
 
-  async excluirLink(slug) {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/links/${encodeURIComponent(slug)}`, {
-      method: 'DELETE',
-      headers: await cabecalhosSeguranca()
-    });
-    return tratarResposta(response);
-  },
+  excluirLink: (slug) => sendJson(caminhoLink(slug), 'DELETE'),
 
-  async excluirTodosLinks() {
-    const response = await requisitarComTempoLimite(`${API_ROOT}/links/clear-all?confirmar=true`, {
-      method: 'DELETE',
-      headers: await cabecalhosSeguranca()
-    });
-    return tratarResposta(response);
-  }
+  excluirTodosLinks: () => sendJson('/links/clear-all?confirmar=true', 'DELETE')
 };

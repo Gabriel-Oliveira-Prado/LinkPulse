@@ -32,7 +32,7 @@ O projeto explora uma arquitetura completa de portfólio: .NET Aspire para orque
 - **Analytics por link para visitantes e contas**: períodos de 7, 30, 90 e 180 dias ou todo o histórico disponível, comparação, canais QR/link e dispositivos
 - **Dashboard** com paginação e filtros server-side, pastas, etiquetas e exportação CSV
 - **QR Code** gerado no navegador para cada link criado
-- **Domínios personalizados** autorizados no servidor por allowlist, após DNS/TLS
+- **Domínios personalizados** sem lista fixa por cliente, após o proprietário configurar DNS e HTTPS
 - **Página 404 estilizada** para links inexistentes, inativos ou expirados — resposta HTML em vez de JSON bruto
 - **Uso imediato sem cadastro**: visitantes podem manter até três links por sessão, gerenciá-los e consultar suas análises por até 180 dias; a conta amplia a capacidade, preserva o histórico e permite acesso em outros navegadores
 
@@ -66,7 +66,7 @@ Pacotes referenciados diretamente pelos projetos .NET:
 | AppHost | `Aspire.AppHost.Sdk` | 13.4.6 | SDK de orquestração do Aspire |
 | AppHost | `Aspire.Hosting.JavaScript` | 13.4.6 | Integração do frontend Vite |
 | AppHost | `Aspire.Hosting.PostgreSQL` | 13.4.6 | PostgreSQL e pgAdmin |
-| AppHost | `Aspire.Hosting.Redis` | 13.4.6 | Redis local e referências de serviço |
+| AppHost | `Aspire.Hosting.Redis` | 13.4.6 | Redis local, Redis Insight e referências de serviço |
 | Server | `Aspire.StackExchange.Redis` | 13.4.6 | Cliente Redis com Service Discovery |
 | Server | `Dapper` | 2.1.79 | Execução parametrizada das procedures PostgreSQL nos repositórios |
 | Server | `FluentValidation.DependencyInjectionExtensions` | 12.1.1 | Validação dos DTOs |
@@ -96,28 +96,22 @@ As dependências transitivas ficam registradas em `obj/project.assets.json` apó
 
 ## Arquitetura
 
-```
-┌──────────────────────────────────────────────────────────┐
-│                   LinkPulse.AppHost                       │
-│           (orquestrador .NET Aspire)                      │
-└────────────┬──────────────────┬──────────────┬───────────┘
-             │                  │              │
-             ▼                  ▼              ▼
-    ┌─────────────────┐  ┌────────────┐  ┌─────────┐
-    │  React 19       │  │ ASP.NET    │  │  Redis  │
-    │  Vite 8         │  │ Core 10    │  │  Cache  │
-    │  :5180          │  │ porta      │  │ interno │
-    └─────────────────┘  └─────┬──────┘  └─────────┘
-                               │
-                 ┌─────────────┼──────────────┐
-                 ▼             ▼              ▼
-           ┌──────────┐  ┌────────┐  ┌──────────────┐
-           │ Postgres │  │  OTEL  │  │  Background  │
-           │ + RLS    │  │  Logs  │  │ Click Outbox │
-           └──────────┘  └────────┘  └──────────────┘
+```mermaid
+flowchart TB
+    subgraph Local["Ambiente local · Aspire AppHost"]
+        Frontend["React + Vite<br/>localhost:5180"] -->|"/api e /r"| Server["ASP.NET Core<br/>API e redirecionamentos"]
+        Server --> Cache[("Redis<br/>cache de destinos")]
+        Server --> Banco[("PostgreSQL<br/>contas, links e cliques")]
+        Migrator["Migrator<br/>migrations e RLS"] -->|prepara| Banco
+        Insight["Redis Insight<br/>interface do cache"] -.-> Cache
+        PgAdmin["pgAdmin<br/>interface do banco"] -.-> Banco
+    end
+    Server -.->|"OpenTelemetry"| Dashboard["Aspire Dashboard<br/>logs, métricas e traces"]
 ```
 
-O Aspire AppHost declara PostgreSQL com volume persistente, Redis e o servidor como recursos nomeados. As portas do banco, cache e API não são publicadas externamente; somente o frontend local fica em `localhost:5180`.
+O AppHost inicia os recursos e coordena suas dependências. O PostgreSQL usa volume persistente; o Redis é um cache reconstruível. Os workers de cliques e retenção executam dentro do servidor, não como serviços separados.
+
+Em desenvolvimento, o frontend usa a porta `5180`; API, banco, cache e ferramentas recebem endereços locais exibidos no dashboard. Não confunda essas portas locais com exposição pública em produção. O Redis Insight é habilitado somente na execução local do AppHost.
 
 O servidor segue um fluxo simples, com cada camada tendo uma responsabilidade definida:
 
@@ -156,26 +150,58 @@ Em desenvolvimento, o Vite roda separado e usa proxy (`/api`, `/r`) para o `Link
 
 ### Criação e gerenciamento de links
 
-```
-React → LinksController → FluentValidation → GerenciadorLinks
-      → ILink/LinkRepositorio → procedure PostgreSQL → RLS → resposta DTO
+```mermaid
+flowchart LR
+    React["React<br/>cliente HTTP"] --> HTTP["LinksController<br/>autorização e validação"]
+    HTTP --> Regra["GerenciadorLinks<br/>regras e cache"]
+    Regra --> Dados["LinkRepositorio + DbSession<br/>parâmetros e contexto da sessão"]
+    Dados --> Banco[("PostgreSQL<br/>procedures e RLS")]
 ```
 
-O frontend faz validações de usabilidade, mas o servidor repete todas as verificações relevantes. O proprietário usado pelo banco vem do cookie protegido e do contexto RLS, não do corpo JSON.
+O resultado retorna como DTO pela API. O frontend faz validações de usabilidade, mas o servidor repete todas as verificações relevantes. O proprietário usado pelo banco vem do cookie protegido e do contexto RLS, não do corpo JSON.
 
 ### Redirecionamento e registro do clique
 
-```
-GET /r/{codigo} → RedirecionamentosController → Redis
-                                            ├─ hit  → valida estado
-                                            └─ miss → PostgreSQL → atualiza Redis
-                                                     ↓
-                     salva em CliquesPendentes → responde HTTP 302
-                                                     ↓
-                     ProcessadorCliques → lote → Cliques
+```mermaid
+sequenceDiagram
+    participant N as Navegador
+    participant S as Server
+    participant R as Redis
+    participant B as PostgreSQL
+    participant W as ProcessadorCliques
+
+    N->>S: GET /r/{codigo}
+    S->>R: Consultar destino
+    alt Cache disponível (hit)
+        R-->>S: Destino e estado do link
+    else Ausente ou Redis indisponível (miss)
+        S->>B: Consultar destino
+        B-->>S: Link ou resultado vazio
+        opt Link ativo e ainda válido
+            S->>R: Armazenar destino com TTL
+        end
+    end
+
+    alt Link inexistente, inativo ou expirado
+        S-->>N: HTTP 404 · página de erro
+    else Link disponível
+        opt Analytics permitido
+            S->>B: Tentar salvar em CliquesPendentes
+            B-->>S: Gravação concluída ou falha tratada
+        end
+        S-->>N: HTTP 302 · URL original
+    end
+
+    Note over W,B: Worker independente da resposta HTTP
+    loop Sinal em memória ou consulta a cada 5 segundos
+        W->>B: Consolidar até 100 cliques por lote
+        B-->>W: Cliques gravados e pendências removidas na mesma transação
+    end
 ```
 
-O servidor tenta salvar o clique em `CliquesPendentes` antes da resposta. O canal em memória apenas acorda o processador; a fonte confiável continua sendo o PostgreSQL. O processador consolida lotes de até 100 registros e recupera eventos já persistidos depois de reinícios. Se o banco não aceitar o evento, a navegação não é bloqueada e a falha fica registrada no log. Alterações e exclusões invalidam o cache; a exclusão em massa troca a versão das chaves sem enumerar todo o Redis.
+O controller coordena o HTTP; `GerenciadorLinks` resolve o destino e `LinkCache` acessa o Redis. Redirecionamentos por domínio personalizado consultam o banco diretamente para validar também o host.
+
+O servidor tenta salvar o clique em `CliquesPendentes` antes da resposta, quando a coleta está habilitada e os sinais de privacidade permitem. O canal em memória apenas acorda o processador; a fonte confiável continua sendo o PostgreSQL. O processador recupera eventos já persistidos depois de reinícios. Se o banco não aceitar o evento, a navegação não é bloqueada e a falha fica registrada no log. Alterações e exclusões invalidam o cache; a exclusão em massa troca a versão das chaves sem enumerar todo o Redis.
 
 ### Analytics e retenção
 
@@ -196,7 +222,7 @@ O servidor tenta salvar o clique em `CliquesPendentes` antes da resposta. O cana
 | **Core** | Ativar / Desativar | Pausa links sem apagar histórico |
 | **Core** | Analytics para visitantes e contas | 7/30/90/180 dias ou histórico disponível, comparação, canais QR/link, referrers e dispositivos |
 | **Core** | Dashboard | Paginação, busca server-side, pastas, etiquetas, CSV e ações rápidas |
-| **Core** | Compartilhamento | QR Code e domínio personalizado autorizado por allowlist |
+| **Core** | Compartilhamento | QR Code e domínio próprio para o link curto, após configuração de DNS e HTTPS |
 | **Performance** | Cache Redis | Cache-aside com TTL que respeita a expiração do link |
 | **Performance** | Fila durável | Outbox `CliquesPendentes` + sinal em memória + consolidação transacional em lotes |
 | **Performance** | Paginação | `ResultadoPaginadoDTO<T>` em todos os endpoints de listagem |
@@ -224,8 +250,8 @@ O servidor tenta salvar o clique em `CliquesPendentes` antes da resposta. O cana
 | Feature | Observação |
 |---|---|
 | Login externo | Contas locais e recuperação por e-mail ou código já funcionam; OIDC/OAuth pode ser adicionado para uma implantação pública |
-| Verificação automática de domínio | A allowlist atual exige que o operador valide DNS e TLS antes de autorizar o host |
-| Testes com Redis real | A suíte de integração usa fallback sem Redis; falta validar cache e failover em container |
+| Verificação automática de domínio | O app aceita domínios válidos sem allowlist; uma implantação pública ainda pode confirmar automaticamente propriedade, DNS e certificado |
+| Resiliência do Redis | A suíte já valida cache e invalidação em container; falta exercitar queda e reconexão do Redis |
 
 ---
 
@@ -256,14 +282,21 @@ cd frontend && npm ci && cd ..
 dotnet run --project LinkPulse.AppHost
 ```
 
-Com o runtime de contêiner em execução, o Aspire abre o dashboard de observabilidade e sobe PostgreSQL, Redis, migrador, backend e frontend. O banco usa volume persistente; a API e as dependências permanecem internas:
+Com o runtime de contêiner em execução, o Aspire abre o dashboard e sobe PostgreSQL, Redis, migrador, backend, frontend e as interfaces de administração:
 
 | Serviço | URL padrão |
 |---|---|
 | Frontend React | http://localhost:5180 |
 | Aspire Dashboard | http://localhost:18888 |
+| Swagger | Link **Swagger** no recurso `server` |
+| Redis Insight | Link web do recurso `redisinsight` |
+| pgAdmin | Link web do recurso do pgAdmin |
 
-A API não publica uma porta fixa própria no AppHost. O frontend acessa o servidor pela rede interna do Aspire e encaminha `/api` e `/r`.
+A API não usa porta fixa no AppHost. Para abrir o Swagger diretamente, acrescente `/swagger` à URL HTTP do `server` mostrada no dashboard; essa porta pode mudar a cada execução. O Vite encaminha `/api` e `/r` para esse servidor.
+
+Os perfis locais `http` e `https` abrem o dashboard sem pedir token, com `DASHBOARD__FRONTEND__AUTHMODE=Unsecured`. Isso altera somente o acesso à interface do painel: a API e a entrada de telemetria do Aspire continuam autenticadas, assim como a API do LinkPulse. Mantenha o painel em `localhost`, apenas em uma máquina confiável: quem puder acessá-lo poderá consultar configurações e logs. Essa configuração não deve ser usada em produção. Execute apenas uma instância do AppHost por vez para evitar conflito de portas e confusão entre recursos.
+
+O Redis Insight abre uma tela web para consultar chaves, valores e TTLs, já conectada ao recurso `cache`. Endereços `tcp://` e `rediss://` são conexões Redis, não páginas de navegador. Na primeira execução com o Insight, o runtime pode precisar baixar a imagem oficial `redis/redisinsight`. Não exponha essas ferramentas administrativas publicamente.
 
 O frontend também pode ser rodado separadamente com `npm run dev` dentro de `frontend/` — nesse caso o `LinkPulse.Server` precisa estar rodando à parte para o proxy do Vite funcionar.
 
@@ -281,8 +314,9 @@ As tabelas de domínio ficam no schema `linkpulse` e usam nomes em português: `
 | `ConnectionStrings:linkpulse-runtime` | Aspire / cofre | Conexão limitada usada pelo servidor com a role `linkpulse_app` |
 | `Database:AppRolePassword` | segredo do migrador | Senha da role limitada; o AppHost gera e persiste uma automaticamente no Secret Manager |
 | `AllowedFrontendOrigins` | `appsettings.json` | Origens permitidas no CORS (sem `*` em produção) |
+| `Frontend:Url` | Aspire / config | Página inicial usada no botão das páginas 404. O AppHost injeta o endereço do Vite no desenvolvimento; sem configuração, usa `/` na mesma origem do servidor publicado |
+| `AllowedHosts` | config / env var | Hosts exatos aceitos, separados por `;`, sem protocolo, porta ou `*`; inclua os domínios personalizados e os hosts internos usados pelo proxy/health checks |
 | `DataProtection:KeysPath` | env var | Diretório persistente obrigatório em Staging/Production |
-| `CustomDomains:Allowed` | env var / config | Lista exata de hosts já configurados com DNS e TLS |
 | `Privacidade:NomeControlador` | config / env var | Nome público do responsável pela implantação |
 | `Privacidade:UrlContato` | config / env var | Canal público para solicitações de privacidade e relatos de abuso |
 | `Privacidade:VersaoPolitica` | config / env var | Data da versão vigente da política (`AAAA-MM-DD`) |
@@ -312,6 +346,14 @@ dotnet user-secrets --project LinkPulse.Server set "Email:UrlPublica" "https://s
 
 Em produção, injete os mesmos valores por variáveis de ambiente ou por um cofre de segredos.
 
+### Publicação segura
+
+Publique apenas o conteúdo de `frontend/dist` em `wwwroot`, como já faz `PublishWithContainerFiles` no AppHost. O servidor Vite e o preview são exclusivos para uso local: recusam bind fora de loopback e ambientes Staging/Production. O build recusa source maps; o backend também bloqueia fontes, configurações, manifests de dependências e arquivos `.map`, mesmo se forem copiados indevidamente para `wwwroot`.
+
+Configure `AllowedHosts` com os nomes reais da implantação, por exemplo `links.example.com;go.example.com;localhost;127.0.0.1;[::1]`. A configuração padrão aceita somente loopback; curingas e listas vazias impedem a inicialização. Para usar um domínio personalizado, adicione-o à lista e ao roteamento/TLS do proxy. Preserve o header `Host` original para os redirecionamentos de domínio; hosts desconhecidos recebem `400`. CORS e filtragem de Host são verificações diferentes.
+
+A publicação serve frontend e API na mesma origem: mantenha `VITE_API_BASE_URL` vazio. A CSP restringe conexões e scripts à própria origem e bloqueia scripts inline/event handlers, `eval`, frames e plugins. Estilos inline permanecem habilitados porque React, gráficos e SweetAlert os utilizam. Somente o preâmbulo do Vite local e a página Swagger em Development permitem scripts inline; em Staging/Production o Swagger fica desabilitado. `Permissions-Policy` desativa câmera, microfone, geolocalização, pagamentos, USB e captura de tela. O Kestrel não envia o header `Server`.
+
 ### Privacidade e LGPD
 
 O analytics persiste apenas o horário, a origem do referenciador, a categoria do dispositivo e o canal controlado (`qr` ou `direct`). Endereço IP, User-Agent completo, caminho, query string e fragmento do referenciador não são armazenados; o schema nem possui coluna para User-Agent bruto. Sinais `Sec-GPC: 1` e `DNT: 1` impedem o registro do evento. Para visitantes, os cliques expiram automaticamente conforme a retenção configurada; em contas, o histórico não expira automaticamente enquanto o link e a conta existirem.
@@ -328,7 +370,33 @@ O frontend publica documentos próprios em `/legal/privacidade`, `/legal/termos`
 
 Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 
+No dashboard do Aspire, abra o recurso **server** e clique em **Swagger**. O atalho acompanha a porta atribuída ao servidor; não há outro serviço de documentação. O Swagger continua hospedado no server e disponível somente em `Development`, em `/swagger`; a especificação fica em `/swagger/v1/swagger.json`.
+
+### Consumir a API com sessão e CSRF
+
+A API usa cookies, não API key nem Bearer token. Primeiro obtenha `GET /auth/csrf`, envie o `token` em `X-CSRF-TOKEN` para `POST /auth/session` e obtenha outro token CSRF após criar a sessão. Preserve os cookies de todas as respostas. As operações de escrita (inclusive criação de sessão e login) exigem esse header; leituras não exigem CSRF. Após login, cadastro ou outra troca de identidade/sessão, obtenha outro token.
+
+No Swagger, use **Try it out** nessa sequência e preencha o campo `X-CSRF-TOKEN` nas operações de escrita. O navegador envia os cookies automaticamente na mesma origem: não tente preenchê-los em **Authorize**, pois o Swagger não consegue definir cookies HttpOnly manualmente. Para uma integração de outro servidor, use um cliente HTTP com cookie jar; em navegadores, mantenha frontend e API na mesma origem.
+
+Exemplo em PowerShell (os cookies ficam em memória em `sessaoApi`):
+
+```powershell
+$apiBase = "http://localhost:5180/api/v1"
+$csrf = Invoke-RestMethod "$apiBase/auth/csrf" -SessionVariable sessaoApi
+Invoke-RestMethod "$apiBase/auth/session" -Method Post -WebSession $sessaoApi -Headers @{ "X-CSRF-TOKEN" = $csrf.token }
+
+# A sessão mudou: obtenha um token associado à nova identidade.
+$csrf = Invoke-RestMethod "$apiBase/auth/csrf" -WebSession $sessaoApi
+$payload = @{ urlOriginal = "https://www.example.com" } | ConvertTo-Json
+Invoke-RestMethod "$apiBase/links" -Method Post -WebSession $sessaoApi -Headers @{ "X-CSRF-TOKEN" = $csrf.token } -ContentType "application/json" -Body $payload
+Invoke-RestMethod "$apiBase/links" -WebSession $sessaoApi
+```
+
+Você também pode usar a URL HTTP do `server` exibida pelo Aspire, acrescentando `/api/v1`, no lugar de `http://localhost:5180/api/v1`. Em produção, use HTTPS. Sessão ausente ou inválida retorna `401`; operações exclusivas de conta retornam `403` para visitantes; token CSRF ausente ou inválido retorna `400`.
+
 ### Tabela de endpoints
+
+Os limites abaixo são de produção, por IP, em janelas de um minuto e compartilhados entre rotas da mesma política. Em `Development`, sessão e conta permitem 30 req/min por política; criação e gerenciamento de links permitem 1000 req/min por política.
 
 | Método | Rota | Descrição | Rate limit |
 |---|---|---|---|
@@ -342,7 +410,7 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 | `POST` | `/api/v1/auth/reset-password` | Redefine a senha com token temporário de uso único | 5 req/min por IP |
 | `POST` | `/api/v1/auth/recover` | Redefine a senha com código de recuperação e emite outro código | 5 req/min por IP |
 | `POST` | `/api/v1/auth/change-password` | Altera senha e revoga os outros cookies | 5 req/min por IP |
-| `POST` | `/api/v1/auth/revoke-sessions` | Revoga todas as sessões e volta ao modo visitante | 5 req/min por IP |
+| `POST` | `/api/v1/auth/revoke-sessions` | Revoga todas as sessões e volta ao modo visitante | — |
 | `DELETE` | `/api/v1/auth/account` | Exclui conta, links e analytics com senha + confirmação | 5 req/min por IP |
 | `POST` | `/api/v1/auth/logout` | Sai da conta e cria uma nova sessão visitante | — |
 | `POST` | `/api/v1/links` | Cria um link curto; visitante pode manter até três por sessão | 10 req/min por IP |
@@ -355,7 +423,7 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 | `DELETE` | `/api/v1/links/{codigo}` | Exclui o link e seu histórico permanentemente | 30 req/min por IP |
 | `DELETE` | `/api/v1/links/clear-all?confirmar=true` | Remove todos os links ⚠️ | 30 req/min por IP |
 | `GET` | `/r/{codigo}` | Redireciona para a URL original | — |
-| `GET` | `https://domínio/{codigo}` | Redireciona pelo domínio personalizado autorizado | — |
+| `GET` | `https://domínio/{codigo}` | Redireciona pelo domínio personalizado configurado | — |
 | `GET` | `/health` | Readiness check | — |
 | `GET` | `/alive` | Liveness check | — |
 
@@ -376,7 +444,7 @@ Base URL pelo frontend do Aspire: `http://localhost:5180/api/v1`
 }
 ```
 
-`codigoPersonalizado`, `expiraEm`, `pasta`, `etiquetas` e `dominioPersonalizado` são opcionais. São aceitas até oito etiquetas, e o domínio personalizado precisa estar autorizado no servidor. Uma sessão visitante pode manter no máximo três links; excluir um deles libera uma vaga. Esse limite de quantidade não se aplica a contas.
+`codigoPersonalizado`, `expiraEm`, `pasta`, `etiquetas` e `dominioPersonalizado` são opcionais. São aceitas até oito etiquetas. Em `dominioPersonalizado`, informe somente um domínio que você controla, como `go.exemplo.com`, sem protocolo ou caminho; para o endereço funcionar, seu DNS e seu certificado HTTPS precisam encaminhá-lo para esta instalação do LinkPulse. Uma sessão visitante pode manter no máximo três links; excluir um deles libera uma vaga. Esse limite de quantidade não se aplica a contas.
 
 **Resposta `201 Created`**
 
@@ -469,7 +537,7 @@ Sem body. Inverte `ativo` e invalida o cache Redis imediatamente. Retorna `200 O
 ### `PATCH /api/v1/links/{codigo}/expiration`
 
 ```json
-{ "expiraEm": "2026-06-30T23:59:59Z" }
+{ "expiraEm": "2027-06-30T23:59:59Z" }
 ```
 
 `null` remove a expiração. Data no passado → `400`. Slug inexistente → `404`.
@@ -525,7 +593,8 @@ O `/health` retorna sucesso somente quando as dependências registradas estão p
 - **Validação de URL**: destinos fora de HTTP/HTTPS, localhost, loopback e redes privadas conhecidas são rejeitados
 - **Rate limiting** nativo do ASP.NET Core (Fixed Window por IP) em todos os endpoints de gerenciamento
 - **CORS restrito** à origem configurada em `AllowedFrontendOrigins` — sem `*` em produção
-- **Security headers** via NetEscapades: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`
+- **Security headers** via NetEscapades: `Content-Security-Policy`, `Permissions-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`; identificação do Kestrel removida
+- **Hosts explícitos e Swagger local**: `AllowedHosts` sem curingas; documentação da API disponível somente em Development
 - **Logs HTTP minimizados**: somente método, caminho, status e duração; corpos, headers e query strings não são registrados
 - **Erros e compactação**: respostas inesperadas usam `ProblemDetails` genérico e JSON/arquivos são compactados com Brotli ou Gzip
 - **Validação de entrada** via FluentValidation nos DTOs com regras próprias — rejeita dados inválidos antes das operações correspondentes
@@ -545,7 +614,7 @@ O AppHost usa PostgreSQL e habilita/força policies RLS em `linkpulse.LinksEncur
 dotnet test LinkPulse.Tests/LinkPulse.Tests.csproj
 ```
 
-Os testes de integração usam Testcontainers e, portanto, também exigem Docker ou Podman em execução.
+Os testes de integração usam Testcontainers com PostgreSQL e Redis descartáveis e, portanto, também exigem Docker ou Podman em execução.
 
 | Suite | O que cobre |
 |---|---|
@@ -560,6 +629,9 @@ Os testes de integração usam Testcontainers e, portanto, também exigem Docker
 | `EscopoAcessoBancoTests` | Seleção fail-closed dos escopos de proprietário, público, interno e sem acesso |
 | `LinkApiIntegrationTests` | Conta opcional, isolamento, CSRF, bloqueio, recuperação por e-mail, RLS lógico, outbox, CRUD, CSV, domínios e health checks |
 | `ApiFuzzingTests` | JSON aleatório, Unicode, tipos de conteúdo, caminhos sensíveis e valores extremos |
+| `SegurancaHttpTests` | CSP e permissões em sucesso/erro, Host e forwarded Host, Swagger por ambiente, bloqueio de fontes e ausência do header Server em Kestrel real (sem Docker) |
+
+No frontend, `npm test` verifica o cliente HTTP (CSRF, cancelamento, timeout e erros), além dos bloqueios de execução do Vite, headers HTTP reais e proteção dos arquivos de configuração. Use `npm run build` e `npm run lint` para validar o bundle e a análise estática.
 
 ---
 
@@ -622,7 +694,9 @@ As migrations ficam no Server porque o `LinkPulseDbContext` pertence a esse proj
 | `Configuration/ConfiguracaoSeguranca.cs` | Configura cookies, antiforgery, Data Protection e rate limiting |
 | `Controllers/LinksController.cs` | CRUD, filtros, CSV e entrada para analytics |
 | `Controllers/RedirecionamentosController.cs` | Resolve o código, registra o clique e responde com redirecionamento |
-| `Services/GerenciadorLinks.cs` | Criação, normalização e operações de links |
+| `Services/GerenciadorLinks.cs` | Criação, normalização e operações de links, com leitura e invalidação do cache |
+| `Infrastructure/DomainExceptionHandler.cs` | Converte exceções de domínio em respostas HTTP consistentes |
+| `Validation/Links/RegrasMetadadosLink.cs` | Regras compartilhadas de pasta, etiquetas e domínio |
 | `Services/AnalisadorLinks.cs` | Monta períodos e distribuições apresentadas no analytics |
 | `Services/GerenciadorUsuarios.cs` | Executa cadastro, login, alteração de senha, revogação e exclusão de conta |
 | `Services/GerenciadorRecuperacaoConta.cs` | Executa recuperação por token ou código e rotaciona as credenciais |
@@ -648,6 +722,8 @@ As migrations ficam no Server porque o `LinkPulseDbContext` pertence a esse proj
 | `src/components/dashboard` | Resumo, filtros e tabela do dashboard |
 | `src/lib/api.js` | Fachada única importada pelas telas para acessar a API |
 | `src/lib/api` | Cliente HTTP, CSRF e operações separadas de autenticação e links |
+| `src/hooks/useLinks.js` | Filtros, paginação, recarga e cancelamento da listagem |
+| `src/hooks/useLinkStats.js` | Carregamento e cancelamento das estatísticas por link e período |
 | `src/lib/linkUrls.js` | Montagem segura das URLs curtas e de QR Code |
 | `src/styles` | CSS separado por base, layout, telas, modais e responsividade |
 
@@ -655,7 +731,7 @@ As migrations ficam no Server porque o `LinkPulseDbContext` pertence a esse proj
 
 | Local | Papel |
 |---|---|
-| `LinkPulse.Tests/Integration/LinkPulseWebFactory.cs` | Sobe PostgreSQL isolado e hospeda a API para os testes |
+| `LinkPulse.Tests/Integration/LinkPulseWebFactory.cs` | Sobe PostgreSQL e Redis isolados e hospeda a API para os testes |
 | `LinkApiIntegrationTests.cs` | Exercita autenticação, CRUD, RLS, analytics e privacidade |
 | `ApiFuzzingTests.cs` | Envia entradas inválidas, Unicode e valores extremos |
 | Demais arquivos `*Tests.cs` | Testam regras pequenas de forma isolada e rápida |

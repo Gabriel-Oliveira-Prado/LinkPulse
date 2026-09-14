@@ -112,6 +112,8 @@ public sealed class DatabaseSchemaTests(LinkPulseWebFactory fabrica)
     [Fact(DisplayName = "PostgreSQL deve usar nomes em português, IDs únicos, FKs e RLS")]
     public async Task Banco_UsaNomesEmPortuguesIdsUnicosRelacionamentosERls()
     {
+        // O teste de esquema manipula pendências diretamente, sem consumo pelo worker.
+        await fabrica.PararProcessadorCliques();
         await using var escopo = fabrica.Services.CreateAsyncScope();
         var db = escopo.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
         Assert.Contains("Npgsql", db.Database.ProviderName);

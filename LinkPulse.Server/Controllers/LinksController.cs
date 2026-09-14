@@ -1,5 +1,4 @@
 using FluentValidation;
-using LinkPulse.Server.Domain;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Security;
 using LinkPulse.Server.Services;
@@ -14,7 +13,6 @@ namespace LinkPulse.Server.Controllers;
 [EnableRateLimiting("ApiManagementPolicy")]
 public sealed class LinksController : ControllerBase
 {
-    private readonly LinkCache _Cache;
     private readonly TimeProvider _Relogio;
     private readonly GerenciadorLinks _GerenciadorLinks;
     private readonly AnalisadorLinks _AnalisadorLinks;
@@ -24,14 +22,12 @@ public sealed class LinksController : ControllerBase
     public LinksController(
         GerenciadorLinks gerenciadorLinks,
         AnalisadorLinks analisadorLinks,
-        LinkCache cache,
         TimeProvider relogio,
         IValidator<CriarLinkDTO> validadorCriacao,
         IValidator<AtualizarMetadadosLinkDTO> validadorMetadados)
     {
         _GerenciadorLinks = gerenciadorLinks;
         _AnalisadorLinks = analisadorLinks;
-        _Cache = cache;
         _Relogio = relogio;
         _ValidadorCriacao = validadorCriacao;
         _ValidadorMetadados = validadorMetadados;
@@ -47,38 +43,12 @@ public sealed class LinksController : ControllerBase
         if (!validacao.IsValid)
             return ValidationProblem(new ValidationProblemDetails(validacao.ToDictionary()));
 
-        try
-        {
-            var link = await _GerenciadorLinks.Criar(
-                requisicao,
-                DefinicoesSessaoAnonima.ObterIdProprietario(User),
-                DefinicoesSessaoAnonima.ObterIdConta(User),
-                cancellationToken);
-            return Created("/api/v1/links", link);
-        }
-        catch (DominioPersonalizadoNaoPermitidoException exception)
-        {
-            return DominioPersonalizadoNaoPermitido(exception.Dominio);
-        }
-        catch (CodigoLinkEmUsoException)
-        {
-            return ConflitoCodigo(requisicao.CodigoPersonalizado!);
-        }
-        catch (LimiteLinksVisitanteException)
-        {
-            return LimiteVisitanteAtingido();
-        }
-        catch (SessaoVisitanteConvertidaException)
-        {
-            return SessaoVisitanteConvertida();
-        }
-        catch (FalhaGeracaoCodigoException)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                title: "Não foi possível gerar um código único",
-                detail: "Tente criar o link novamente.");
-        }
+        var link = await _GerenciadorLinks.Criar(
+            requisicao,
+            DefinicoesSessaoAnonima.ObterIdProprietario(User),
+            DefinicoesSessaoAnonima.ObterIdConta(User),
+            cancellationToken);
+        return Created("/api/v1/links", link);
     }
 
     [HttpGet]
@@ -100,6 +70,12 @@ public sealed class LinksController : ControllerBase
         DateTimeOffset? criadoFim = null;
         if (criadoEm is { } dataCriacao)
         {
+            if (dataCriacao == DateOnly.MaxValue)
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Data de criação inválida",
+                    detail: "Informe uma data anterior a 9999-12-31.");
+
             criadoInicio = new DateTimeOffset(
                 dataCriacao.ToDateTime(TimeOnly.MinValue),
                 TimeSpan.Zero);
@@ -160,7 +136,6 @@ public sealed class LinksController : ControllerBase
         if (link is null)
             return NotFound();
 
-        await _Cache.Remover(codigo);
         return Ok(link);
     }
 
@@ -184,7 +159,6 @@ public sealed class LinksController : ControllerBase
         if (link is null)
             return NotFound();
 
-        await _Cache.Remover(codigo);
         return Ok(link);
     }
 
@@ -198,22 +172,13 @@ public sealed class LinksController : ControllerBase
         if (!validacao.IsValid)
             return ValidationProblem(new ValidationProblemDetails(validacao.ToDictionary()));
 
-        LinkEncurtadoDTO? link;
-        try
-        {
-            link = await _GerenciadorLinks.AtualizarMetadados(
-                codigo,
-                requisicao,
-                cancellationToken);
-        }
-        catch (DominioPersonalizadoNaoPermitidoException exception)
-        {
-            return DominioPersonalizadoNaoPermitido(exception.Dominio);
-        }
+        var link = await _GerenciadorLinks.AtualizarMetadados(
+            codigo,
+            requisicao,
+            cancellationToken);
         if (link is null)
             return NotFound();
 
-        await _Cache.Remover(codigo);
         return Ok(link);
     }
 
@@ -226,7 +191,6 @@ public sealed class LinksController : ControllerBase
         if (!excluido)
             return NotFound();
 
-        await _Cache.Remover(codigo);
         return NoContent();
     }
 
@@ -245,43 +209,6 @@ public sealed class LinksController : ControllerBase
         /* As chaves estrangeiras removem cliques e pendências junto com cada link. */
         await _GerenciadorLinks.ExcluirTodos(cancellationToken);
 
-        await _Cache.Limpar();
         return NoContent();
     }
-
-    private ObjectResult DominioPersonalizadoNaoPermitido(string? dominio) => Problem(
-        statusCode: StatusCodes.Status400BadRequest,
-        title: "Domínio personalizado não autorizado",
-        detail: $"O domínio '{dominio}' precisa estar em CustomDomains:Allowed no servidor após a configuração de DNS/TLS.");
-
-    private ConflictObjectResult ConflitoCodigo(string codigo) => Conflict(new ProblemDetails
-    {
-        Status = StatusCodes.Status409Conflict,
-        Title = "Código em uso",
-        Detail = $"O código personalizado '{codigo}' já está sendo utilizado."
-    });
-
-    private ConflictObjectResult LimiteVisitanteAtingido() => Conflict(new ProblemDetails
-    {
-        Status = StatusCodes.Status409Conflict,
-        Title = "Limite de links atingido",
-        Detail = $"Como visitante, você pode manter até {LimitesUso.LinksVisitante} links. Exclua um link ou entre em uma conta para criar mais.",
-        Extensions =
-        {
-            ["codigo"] = "limite_links_visitante",
-            ["limite"] = LimitesUso.LinksVisitante
-        }
-    });
-
-    private ConflictObjectResult SessaoVisitanteConvertida() => Conflict(new ProblemDetails
-    {
-        Status = StatusCodes.Status409Conflict,
-        Title = "Sessão visitante desatualizada",
-        Detail = "Esta sessão visitante já foi convertida em uma conta. Atualize a página e tente novamente.",
-        Extensions =
-        {
-            ["codigo"] = "sessao_visitante_convertida"
-        }
-    });
-
 }

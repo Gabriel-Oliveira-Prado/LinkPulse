@@ -1,5 +1,29 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
+
+const frontendDirectory = fileURLToPath(new URL('.', import.meta.url));
+const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+export function securityHeaders(development = false) {
+  return {
+    'Content-Security-Policy': [
+      "default-src 'none'",
+      `script-src 'self'${development ? " 'unsafe-inline'" : ''}`,
+      "script-src-attr 'none'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self'",
+      `connect-src 'self'${development ? ' ws://localhost:* ws://127.0.0.1:* ws://[::1]:*' : ''}`,
+      "object-src 'none'", "base-uri 'none'", "form-action 'self'",
+      "frame-ancestors 'none'", "frame-src 'none'"
+    ].join('; '),
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin'
+  };
+}
 
 const sensitiveDirectories = new Set([
   '.git', '.svn', '.hg', '.idea', '.vscode', '.vs', '.linkpulse',
@@ -8,7 +32,9 @@ const sensitiveDirectories = new Set([
 
 const sensitiveFileNames = new Set([
   'aspire.config.json', 'directory.build.props', 'directory.build.targets',
-  'global.json', 'web.config', 'secrets.json', '.npmrc', '.yarnrc.yml'
+  'global.json', 'web.config', 'secrets.json', '.npmrc', '.yarnrc.yml',
+  'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock',
+  'vite.config.js', 'vite.config.test.js', 'eslint.config.js'
 ]);
 
 const sensitiveExtensions = [
@@ -56,29 +82,77 @@ export function isSensitiveRequest(rawUrl = '/') {
   });
 }
 
-function sensitivePathGuard() {
+function localDevelopmentGuard() {
+  let preview = false;
+  const guard = (request, response, next) => {
+    let hostname;
+    try {
+      hostname = new URL(`http://${request.headers.host}`).hostname;
+    } catch {
+      hostname = '';
+    }
+    if (!loopbackHosts.has(hostname)) {
+      response.statusCode = 403;
+      response.setHeader('Cache-Control', 'no-store');
+      response.end();
+      return;
+    }
+    if (isSensitiveRequest(request.url)) {
+      response.statusCode = 404;
+      response.setHeader('Cache-Control', 'no-store');
+      response.end();
+      return;
+    }
+    next();
+  };
   return {
-    name: 'linkpulse-sensitive-path-guard',
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        if (!isSensitiveRequest(request.url)) {
-          next();
-          return;
+    name: 'linkpulse-local-development-guard',
+    config(_config, environment) {
+      preview = environment.isPreview === true;
+    },
+    configResolved(config) {
+      if (config.command === 'build') {
+        if (config.build.sourcemap) {
+          throw new Error('Source maps não podem ser publicados no bundle do LinkPulse.');
         }
-
-        response.statusCode = 404;
-        response.setHeader('Cache-Control', 'no-store');
-        response.end();
-      });
+        return;
+      }
+      // O próprio Vite define NODE_ENV=production no preview local do bundle.
+      const runtime = [preview ? undefined : process.env.NODE_ENV, process.env.ASPNETCORE_ENVIRONMENT,
+        process.env.DOTNET_ENVIRONMENT].map(value => value?.toLowerCase());
+      if ((!preview && config.mode === 'production') ||
+          runtime.some(value => value === 'production' || value === 'staging')) {
+        throw new Error('Publique o dist em wwwroot. Vite dev/preview é exclusivo para testes locais.');
+      }
+      const options = preview ? config.preview : config.server;
+      if (!loopbackHosts.has(options.host)) {
+        throw new Error('Vite dev/preview deve escutar somente em localhost, 127.0.0.1 ou ::1.');
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use(guard);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(guard);
     }
   };
 }
 
 export default defineConfig({
-  plugins: [sensitivePathGuard(), react()],
+  plugins: [localDevelopmentGuard(), react()],
+  build: { sourcemap: false },
+  preview: {
+    host: '127.0.0.1',
+    cors: false,
+    headers: securityHeaders()
+  },
   server: {
+    host: '127.0.0.1',
+    cors: false,
+    headers: securityHeaders(true),
     fs: {
       strict: true,
+      allow: [frontendDirectory],
       deny: [
         '.env',
         '.env.*',

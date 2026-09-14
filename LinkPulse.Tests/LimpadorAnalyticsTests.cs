@@ -15,6 +15,8 @@ public sealed class LimpadorAnalyticsTests(LinkPulseWebFactory fabrica)
     [Fact(DisplayName = "Retenção deve apagar dados antigos de visitante e preservar os de conta")]
     public async Task Limpeza_RemoveSomenteAnalyticsExpiradosDeVisitante()
     {
+        // As pendências precisam permanecer disponíveis para testar a retenção.
+        await fabrica.PararProcessadorCliques();
         await using var escopo = fabrica.Services.CreateAsyncScope();
         var db = escopo.ServiceProvider.GetRequiredService<LinkPulseDbContext>();
         var agora = TimeProvider.System.GetUtcNow();

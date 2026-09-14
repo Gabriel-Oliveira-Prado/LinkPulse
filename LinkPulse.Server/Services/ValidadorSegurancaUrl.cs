@@ -77,7 +77,10 @@ public static partial class ValidadorSegurancaUrl
 
     private static bool IpPrivadoOuLocal(IPAddress ip)
     {
-        if (IPAddress.IsLoopback(ip))
+        if (ip.IsIPv4MappedToIPv6)
+            ip = ip.MapToIPv4();
+
+        if (IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.IPv6Any))
             return true;
 
         byte[] bytes = ip.GetAddressBytes();

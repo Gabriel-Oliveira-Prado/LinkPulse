@@ -1,10 +1,14 @@
 using LinkPulse.Server.Data;
 using LinkPulse.Server.Dtos;
 using LinkPulse.Server.Models;
+using LinkPulse.Server.Security;
+using LinkPulse.Server.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi.Models;
+using Swashbuckle.AspNetCore.Swagger;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -33,6 +37,47 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
     {
         _client.Dispose();
         return Task.CompletedTask;
+    }
+
+    [Theory]
+    [InlineData("/api/v1/auth/csrf", OperationType.Get, false, false)]
+    [InlineData("/api/v1/auth/session", OperationType.Post, false, true)]
+    [InlineData("/api/v1/auth/session", OperationType.Get, true, false)]
+    [InlineData("/api/v1/auth/login", OperationType.Post, true, true)]
+    [InlineData("/api/v1/privacidade", OperationType.Get, false, false)]
+    [InlineData("/api/v1/links", OperationType.Get, true, false)]
+    [InlineData("/api/v1/links", OperationType.Post, true, true)]
+    [InlineData("/api/v1/links/{codigo}/toggle", OperationType.Patch, true, true)]
+    [InlineData("/api/v1/links/{codigo}", OperationType.Delete, true, true)]
+    [InlineData("/api/v1/auth/account", OperationType.Delete, true, true)]
+    public void Swagger_DocumentaCookieECsrfPorOperacao(
+        string caminho, OperationType metodo, bool exigeSessao, bool exigeCsrf)
+    {
+        var documento = _factory.Services.GetRequiredService<ISwaggerProvider>().GetSwagger("v1");
+        var cookie = documento.Components.SecuritySchemes[DefinicoesSessaoAnonima.EsquemaAutenticacao];
+        Assert.Equal(SecuritySchemeType.ApiKey, cookie.Type);
+        Assert.Equal(ParameterLocation.Cookie, cookie.In);
+        Assert.Equal(DefinicoesSessaoAnonima.NomeCookie, cookie.Name);
+
+        var operacao = documento.Paths[caminho].Operations[metodo];
+        Assert.Equal(exigeSessao, operacao.Security.Any(requisito =>
+            requisito.Keys.Any(esquema => esquema.Reference.Id == DefinicoesSessaoAnonima.EsquemaAutenticacao)));
+        if (exigeSessao)
+            Assert.True(operacao.Responses.ContainsKey("401"));
+        if (caminho == "/api/v1/auth/account")
+            Assert.True(operacao.Responses.ContainsKey("403"));
+
+        var parametrosCsrf = operacao.Parameters.Where(parametro => parametro.Name == "X-CSRF-TOKEN");
+        if (exigeCsrf)
+        {
+            var csrf = Assert.Single(parametrosCsrf);
+            Assert.Equal(ParameterLocation.Header, csrf.In);
+            Assert.True(csrf.Required);
+        }
+        else
+        {
+            Assert.Empty(parametrosCsrf);
+        }
     }
 
     [Fact(DisplayName = "POST /api/v1/links deve criar link e retornar 201")]
@@ -397,8 +442,10 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         string ownerEmail = $"owner_{Guid.NewGuid():N}@example.com";
         string otherEmail = $"other_{Guid.NewGuid():N}@example.com";
         const string password = "isolated-password-123";
-        await ownerClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = ownerEmail, Senha = password });
-        await otherClient.PostAsJsonAsync("/api/v1/auth/register", new { Email = otherEmail, Senha = password });
+        Assert.Equal(HttpStatusCode.Created, (await ownerClient.PostAsJsonAsync(
+            "/api/v1/auth/register", new { Email = ownerEmail, Senha = password })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await otherClient.PostAsJsonAsync(
+            "/api/v1/auth/register", new { Email = otherEmail, Senha = password })).StatusCode);
         await AtualizarCabecalhoCsrf(ownerClient);
         await AtualizarCabecalhoCsrf(otherClient);
 
@@ -410,6 +457,13 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/api/v1/links/{slug}/stats")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await otherClient.PatchAsync($"/api/v1/links/{slug}/toggle", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await otherClient.DeleteAsync($"/api/v1/links/{slug}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherClient.PatchAsJsonAsync(
+            $"/api/v1/links/{slug}/metadata", new { Pasta = "alterada" })).StatusCode);
+        var lista = await otherClient.GetFromJsonAsync<ResultadoPaginadoDTO<LinkEncurtadoDTO>>("/api/v1/links");
+        Assert.DoesNotContain(lista!.Itens, link => link.Codigo == slug);
+        string csv = await otherClient.GetStringAsync("/api/v1/links/export.csv");
+        Assert.DoesNotContain(slug, csv);
+        Assert.DoesNotContain("private-account-link.com", csv);
         Assert.Equal(HttpStatusCode.OK, (await ownerClient.GetAsync($"/api/v1/links/{slug}/stats")).StatusCode);
     }
 
@@ -815,8 +869,8 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         Assert.Contains("Relatórios", csv);
     }
 
-    [Fact(DisplayName = "Domínio personalizado autorizado deve redirecionar somente no host correto")]
-    public async Task CustomDomain_AllowedHost_Redirects()
+    [Fact(DisplayName = "Domínio personalizado válido deve redirecionar somente no host correto")]
+    public async Task CustomDomain_ValidHost_Redirects()
     {
         string slug = $"domain-{Guid.NewGuid():N}"[..18];
         var response = await _client.PostAsJsonAsync("/api/v1/links", new
@@ -839,9 +893,11 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         var rejected = await _client.PostAsJsonAsync("/api/v1/links", new
         {
             UrlOriginal = "https://www.rejected-domain.com",
-            DominioPersonalizado = "attacker.example"
+            DominioPersonalizado = "https://www.youtube.com/"
         });
         Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        string error = await rejected.Content.ReadAsStringAsync();
+        Assert.Contains("sem https://, barras ou caminhos", error);
     }
 
     [Fact(DisplayName = "Estatísticas devem comparar o período selecionado com o anterior")]
@@ -882,6 +938,42 @@ public class LinkApiIntegrationTests : IClassFixture<LinkPulseWebFactory>, IAsyn
         Assert.True(allAvailable!.TodoHistoricoDisponivel);
         Assert.Equal(3, allAvailable.CliquesPeriodo);
         Assert.InRange(allAvailable.DiasPeriodo, 100, 102);
+    }
+
+    [Theory]
+    [InlineData("toggle", HttpStatusCode.NotFound)]
+    [InlineData("expiration", HttpStatusCode.Redirect)]
+    [InlineData("metadata", HttpStatusCode.Redirect)]
+    [InlineData("delete", HttpStatusCode.NotFound)]
+    [InlineData("clear-all", HttpStatusCode.NotFound)]
+    public async Task AlterarLink_InvalidaCacheEAtualizaRedirecionamento(string operacao, HttpStatusCode esperado)
+    {
+        using var criacao = await _client.PostAsJsonAsync("/api/v1/links", new { UrlOriginal = "https://example.com" });
+        Assert.Equal(HttpStatusCode.Created, criacao.StatusCode);
+        var link = (await criacao.Content.ReadFromJsonAsync<LinkEncurtadoDTO>())!;
+        using var publico = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cache = _factory.Services.GetRequiredService<LinkCache>();
+
+        using var primeiroAcesso = await publico.GetAsync($"/r/{link.Codigo}");
+        Assert.Equal(HttpStatusCode.Redirect, primeiroAcesso.StatusCode);
+        Assert.NotNull(await cache.Obter(link.Codigo));
+
+        var expiracao = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds());
+        using var alteracao = operacao switch
+        {
+            "toggle" => await _client.PatchAsync($"/api/v1/links/{link.Codigo}/toggle", null),
+            "expiration" => await _client.PatchAsJsonAsync($"/api/v1/links/{link.Codigo}/expiration", new { ExpiraEm = expiracao }),
+            "metadata" => await _client.PatchAsJsonAsync($"/api/v1/links/{link.Codigo}/metadata", new { Pasta = "Arquivo" }),
+            "delete" => await _client.DeleteAsync($"/api/v1/links/{link.Codigo}"),
+            _ => await _client.DeleteAsync("/api/v1/links/clear-all?confirmar=true")
+        };
+        Assert.True(alteracao.IsSuccessStatusCode);
+        Assert.Null(await cache.Obter(link.Codigo));
+
+        using var proximoAcesso = await publico.GetAsync($"/r/{link.Codigo}");
+        Assert.Equal(esperado, proximoAcesso.StatusCode);
+        if (operacao == "expiration")
+            Assert.Equal(expiracao, (await cache.Obter(link.Codigo))!.ExpiraEm);
     }
 
     [Fact(DisplayName = "PATCH /api/v1/links/{slug}/toggle deve inverter IsActive")]

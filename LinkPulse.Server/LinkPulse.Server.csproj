@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Templates\RedefinicaoSenha.html" />
+    <EmbeddedResource Include="..\frontend\public\linkpulse-mark.svg" LogicalName="LinkPulse.Logo.svg" />
   </ItemGroup>
 
 </Project>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -11,7 +11,7 @@ import {
   Cell
 } from 'recharts';
 import { ArrowLeft, MousePointer, Calendar, ExternalLink, RefreshCw, TrendingUp, TrendingDown, Minus, QrCode, Link2 } from 'lucide-react';
-import { api } from '../lib/api.js';
+import { useLinkStats } from '../hooks/useLinkStats.js';
 import { Badge } from '../components/Badge.jsx';
 import { Button } from '../components/Button.jsx';
 import { Card } from '../components/Card.jsx';
@@ -27,30 +27,9 @@ const DEVICE_COLORS = {
 };
 
 export const LinkStats = ({ slug, onBack, visitante, retencaoAnalyticsDias }) => {
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
   const [periodDays, setPeriodDays] = useState(30);
   const [showQrCode, setShowQrCode] = useState(false);
-
-  const buscarEstatisticas = useCallback(async (slugToFetch) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await api.obterEstatisticasLink(slugToFetch, periodDays);
-      setStats(data);
-    } catch (err) {
-      setError(err.message || 'Erro ao carregar analíticas do link.');
-    } finally {
-      setLoading(false);
-    }
-  }, [periodDays]);
-
-  useEffect(() => {
-    if (slug) {
-      buscarEstatisticas(slug);
-    }
-  }, [buscarEstatisticas, slug]);
+  const { stats, loading, error, refresh } = useLinkStats(slug, periodDays);
 
   if (!slug) return null;
 
@@ -117,7 +96,7 @@ export const LinkStats = ({ slug, onBack, visitante, retencaoAnalyticsDias }) =>
             <option value={180}>180 dias</option>
             <option value={0}>Tudo disponível</option>
           </select>
-          <Button variant="secondary" size="sm" onClick={() => buscarEstatisticas(slug)} icon={<RefreshCw size={16} />}>
+          <Button variant="secondary" size="sm" onClick={refresh} disabled={loading} icon={<RefreshCw size={16} />}>
             Atualizar
           </Button>
         </div>

@@ -9,7 +9,7 @@ public static class ConfiguracaoServicosLinkPulse
 {
     public static WebApplicationBuilder AdicionarServicosLinkPulse(this WebApplicationBuilder builder)
     {
-        // Nos testes o cache distribuído é substituído pelo comportamento local do LinkCache.
+        // Os testes registram sua própria conexão Redis descartável.
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.AddRedisClient("cache");
 
